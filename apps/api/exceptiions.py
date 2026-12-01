@@ -37,7 +37,7 @@ class Conflict(APIException):
     """
 
     status_code = "HTTP_409_CONFLICT"
-    default_detail = "This operation confict with existing data."
+    default_detail = _("This operation confict with existing data.")
     default_сode = "conflict"
    
 
