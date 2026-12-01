@@ -29,8 +29,11 @@ at `/admin/`.
 | Django Unfold | 0.108.0 |
 | python-decouple | 3.8 |
 | PostgreSQL driver | psycopg[binary] 3.3.6 |
-| Local database | SQLite |
+| Redis client | redis 8.2.0 |
+| Celery | celery[redis] 5.7.0 |
+| Local database | SQLite by default, PostgreSQL optional |
 | Production database configuration | PostgreSQL |
+| Local services | PostgreSQL and Redis with Docker Compose |
 | Time zone | Asia/Qyzylorda, with `USE_TZ=True` |
 
 Runtime dependencies are pinned in [requirements.txt](requirements.txt).
@@ -58,6 +61,7 @@ roomly/
 |   `-- asgi.py
 |-- docs/
 |-- .env.example
+|-- compose.yaml
 |-- manage.py
 |-- requirements.txt
 `-- README.md
@@ -84,7 +88,8 @@ py -3.12 -m venv .venv
 Copy-Item -LiteralPath .env.example -Destination .env
 ~~~
 
-If you already have a `.env` file, keep it and skip the copy command.
+If you already have a `.env` file, skip the copy command. Add any missing settings
+you need from `.env.example` and keep your existing values and secret key.
 
 On macOS or Linux, create the environment with `python3.12 -m venv .venv`,
 copy the template with `cp .env.example .env`, and use `.venv/bin/python`
@@ -92,21 +97,21 @@ instead of `.\.venv\Scripts\python.exe` in the following commands.
 
 ### 2. Configure the local environment
 
-Generate a Django secret key:
+For a new `.env`, generate a Django secret key:
 
 ~~~powershell
 .\.venv\Scripts\python.exe -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ~~~
 
-Open `.env` and set:
+Then open `.env` and set:
 
 ~~~dotenv
 ROOMLY_ENV_ID=local
 ROOMLY_SECRET_KEY='paste-your-generated-secret-key-here'
 ~~~
 
-Keep the generated key in single quotes. PostgreSQL variables from the example
-file are read only when `ROOMLY_ENV_ID=prod`.
+Keep the generated key in single quotes. PostgreSQL variables are used in
+`prod` and when local PostgreSQL is enabled.
 
 ### 3. Create the database and administrator
 
@@ -141,21 +146,60 @@ CLI, WSGI, and ASGI select `settings.env.<ENV_ID>` consistently.
 | `ROOMLY_ENV_ID` | local, prod | Select `local` or `prod` |
 | `ROOMLY_SECRET_KEY` | local, prod | Django secret key |
 | `ROOMLY_ALLOWED_HOSTS` | prod | Comma-separated explicit host names |
-| `ROOMLY_POSTGRES_DB` | prod | Database name |
-| `ROOMLY_POSTGRES_USER` | prod | Database user |
-| `ROOMLY_POSTGRES_PASSWORD` | prod | Database password |
-| `ROOMLY_POSTGRES_HOST` | prod | Database host |
-| `ROOMLY_POSTGRES_PORT` | prod | Database port |
+| `ROOMLY_USE_POSTGRES` | Optional in local | Use PostgreSQL when set to `true` |
+| `ROOMLY_POSTGRES_DB` | PostgreSQL | Database name |
+| `ROOMLY_POSTGRES_USER` | PostgreSQL | Database user |
+| `ROOMLY_POSTGRES_PASSWORD` | PostgreSQL | Database password |
+| `ROOMLY_POSTGRES_HOST` | PostgreSQL | Database host |
+| `ROOMLY_POSTGRES_PORT` | PostgreSQL | Database port |
+| `ROOMLY_REDIS_HOST` | Optional | Redis host (default `127.0.0.1`) |
+| `ROOMLY_REDIS_PORT` | Optional | Redis port (default `6379`) |
+| `ROOMLY_REDIS_CACHE_URL` | Optional | Override the cache URL |
+| `ROOMLY_RATE_REDIS_URL` | Optional | Override the rate counter URL |
+| `ROOMLY_CELERY_BROKER_URL` | Optional | Override the Celery broker URL |
+| `ROOMLY_REDIS_KEY_PREFIX` | Optional | Base key prefix (default `roomly:<env>`) |
+| `ROOMLY_REDIS_SOCKET_TIMEOUT` | Optional | Cache and broker socket and connect timeout (default 2 seconds) |
 
 Process environment variables take precedence over `.env`. The `.env` file,
 virtual environments, and local SQLite database are excluded from Git.
 
-- `local`: SQLite at `db.sqlite3`, `DEBUG=True`, and localhost hosts.
-- `prod`: PostgreSQL, `DEBUG=False`, and explicit allowed hosts.
+- `local` uses SQLite at `db.sqlite3` by default, with `DEBUG=True` and localhost hosts.
+- `prod` uses an existing PostgreSQL database, with `DEBUG=False` and explicit allowed hosts.
 
-To use `prod`, provide an existing PostgreSQL database and the required
-variables before running migrations. The repository includes production
-database settings; deployment infrastructure is outside the midterm scope.
+The Redis URLs use the configured host and port with database 0 for cache,
+1 for rate counters, and 2 for the Celery broker. Their key prefixes add
+`:cache`, `:rate`, and `:broker:` to the base prefix. The default cache TTL is
+300 seconds.
+
+Planned cache TTLs are one hour for user language preferences and ten minutes
+for the room catalog. The planned room usage summary also needs a bounded TTL.
+
+### Local PostgreSQL and Redis
+
+Set the service ports and a local database password in `.env`. Start the services:
+
+~~~powershell
+docker compose up -d
+~~~
+
+Set `ROOMLY_USE_POSTGRES=true` in `.env` and run the checks below:
+
+~~~powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py shell -c "from django.db import connection; connection.ensure_connection(); assert connection.vendor == 'postgresql'; print(connection.vendor)"
+docker compose exec redis redis-cli ping
+~~~
+
+Redis should return `PONG`. Check that Django can write and read a cache key
+and that it expires:
+
+~~~powershell
+.\.venv\Scripts\python.exe manage.py shell -c "from time import sleep; from uuid import uuid4; from django.core.cache import cache; key = uuid4().hex; cache.set(key, 'ok', 2); assert cache.get(key) == 'ok'; sleep(3); assert cache.get(key) is None; print('Cache key expired')"
+~~~
+
+For disposable environments, use different Compose project names (`-p`),
+environment files (`--env-file`), and ports. Pass the matching service settings
+to Django through the process environment.
 
 ## Users and permissions
 
