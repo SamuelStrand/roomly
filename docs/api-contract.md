@@ -2,52 +2,54 @@
 
 ## URLs
 
-- All api urls start with `/api/v1/` and ends with `/`.
-- Register new ViewSets in `apps/api/urls.py` with basename.
-- Each app has own views and serializers.
+- All API URLs start with `/api/v1/` and end with `/`.
+- Register new viewsets in `apps/api/urls.py` with a basename.
+- Each app has its own views and serializers.
 
 ## JSON
 
-- Use JSON and snake_case field names
-- PATCH changes only given fields
+- Use JSON and snake_case field names.
+- PATCH changes only the given fields.
 
 ## Auth
 
-- SessionAuthentication and IsAuthenticated by default.
-  -Each app checks its own permissions
+- Use SessionAuthentication and IsAuthenticated by default.
+- Each app checks its own permissions.
 
 ## Methods and statuses
 
-| Method | Success status |
-| ------ | -------------- |
-| GET    | 200            |
-| POST   | 201            |
-| PATCH  | 200            |
-| DELETE | 204            |
+| Method | Success status   |
+| ------ | ---------------- |
+| GET    | 200              |
+| POST   | 201 for creation |
+| PATCH  | 200              |
+| DELETE | 204              |
 
 ## Pagination
 
 - Use PageNumberPagination with 20 items per page.
-- Use `?page=2` for next page
+- Use `?page=2` for the second page.
 - Keep order stable.
 
 ## Errors
 
-| Status | Reason              |
-| ------ | ------------------- |
-| 400    | Invalid data        |
-| 403    | Not authrnticated   |
-| 404    | Not found           |
-| 405    | Method not allowed  |
-| 409    | Conflict            |
-| 429    | Too many requests   |
-| 500    | Unexpected error    |
-| 503    | Service unavailable |
+| Status | Reason                                |
+| ------ | ------------------------------------- |
+| 400    | Invalid data                          |
+| 403    | Authentication or permission required |
+| 404    | Not found                             |
+| 405    | Method not allowed                    |
+| 409    | Conflict                              |
+| 429    | Too many requests                     |
+| 500    | Unexpected error                      |
+| 503    | Service unavailable                   |
 
-Field errors use lists. General validation errors use `non_field_errors`.
+Handled API errors use an `errors` object with separate `code` and `message`
+fields for each error. Field errors use lists. General validation errors use
+`non_field_errors`.
 
-Errors stay the same for en, ru and kk.
-Unexpected errors must stay in django logs.
+Error codes stay the same across languages. Messages can be translated.
+Django logs unexpected errors.
 
 ## Middleware ordering
 
@@ -58,19 +60,15 @@ Unexpected errors must stay in django logs.
 
 ## API example
 
-- GET `api/v1/example/?page=2`
-- POST `api/v1/example/?validate`
+- GET `/api/v1/example/?page=2` returns the second page with status 200.
+- POST `/api/v1/example/validate/` checks a JSON body such as `{"number": 1}`
+  and returns the checked data with status 200.
 
-Use admin session and csrf token for post
+Sign in through the admin to get a session. Send the CSRF token in the
+`X-CSRFToken` header for the POST request.
 
 Run tests:
 
 ```bash
 python manage.py test apps.api
-```
-
-or
-
-```bash
-python3 manage.py test apps.api
 ```

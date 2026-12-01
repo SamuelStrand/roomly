@@ -2,7 +2,7 @@ import os
 
 from django.urls import reverse_lazy
 
-from settings.conf import *
+from settings.conf import *  # noqa: F403
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT_URLCONF = "settings.urls"
@@ -30,21 +30,21 @@ PROJECT_APPS = [
     "apps.bookings.apps.BookingsConfig",
     "apps.schedules.apps.SchedulesConfig",
     "apps.notifications.apps.NotificationsConfig",
-    "apps.api"
+    "apps.api",
 ]
 
 INSTALLED_APPS = DJANGO_AND_THIRD_PARTY_APPS + PROJECT_APPS
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        'rest_framework.authentication.SessionAuthentication',
+        "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-            'rest_framework.permissions.IsAuthenticated',
-        ],
-    "DEFAULT_PAGINATION_CLASS": 'rest_framework.pagination.PageNumberPagination',
-    "PAGE_SIZE": '20',
-    "EXCEPTION_HANDLER": "apps.api.exceptions.api_exception_handler"
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+    "EXCEPTION_HANDLER": "apps.api.exceptions.api_exception_handler",
 }
 
 MIDDLEWARE = [
