@@ -1,7 +1,7 @@
 from decouple import Csv, config
 from django.core.exceptions import ImproperlyConfigured
 
-from settings.base import *  # noqa: F403
+from settings.base import *
 
 DEBUG = False
 ALLOWED_HOSTS: list[str] = config("ROOMLY_ALLOWED_HOSTS", cast=Csv())
