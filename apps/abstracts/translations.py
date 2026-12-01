@@ -95,7 +95,7 @@ class TranslatedTextField(Field):
                 field_name=self.field_name,
             )
 
-class TranslatedFieldSerializerMixin:
+class TranslatedFieldsSerializerMixin:
     """Mixin for a ModelSerializer with transltaed text
     Meta.translated_fields=("name",) gives two API fields
     "name"-read only,the text in the rquested language, and "name_translations"-write only
