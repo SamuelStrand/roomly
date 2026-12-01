@@ -201,6 +201,40 @@ For disposable environments, use different Compose project names (`-p`),
 environment files (`--env-file`), and ports. Pass the matching service settings
 to Django through the process environment.
 
+## Worker and Beat on Linux
+
+Follow [Local PostgreSQL and Redis](#local-postgresql-and-redis) first.
+Use the same local settings for Django, the worker, and Beat. On Linux, use
+`.venv/bin/python` for Django commands. The Beat script needs `flock`.
+
+Open two terminals in the project folder. Run one command in each:
+
+~~~bash
+bash scripts/celery-dev.sh worker
+bash scripts/celery-dev.sh beat
+~~~
+
+Run only one Beat for this queue. The worker prints local email in its terminal.
+
+Check the worker from a third terminal:
+
+~~~bash
+.venv/bin/celery -A settings:celery_app inspect ping
+.venv/bin/celery -A settings:celery_app inspect registered
+~~~
+
+### Add a task
+
+- Put the task in your app's `tasks.py`.
+- For a task that follows a database write, call `enqueue_on_commit(task, event_id=event_key, args=(record_id,))`. If you write to a different database, pass the same `using` value.
+- The five Beat slots start off. When a task appears in `inspect registered`, add its slot to `ACTIVE_BEAT_SLOTS` in `settings/beat.py`. Restart Beat.
+
+### Retry or send again
+
+- Retry only errors that may go away. Start with up to three retries. Use backoff up to 30 seconds and jitter, a small random wait.
+- If the log shows `task_enqueue_failed`, find the event by its ID. Check that the database save worked and the task still needs to run. When Redis is back, send the same task with the same arguments and event key. Check the worker log.
+- A task can run twice. Make sure a second run is safe.
+
 ## Users and permissions
 
 `CustomUser` inherits from `AbstractBaseUser`, `PermissionsMixin`, and

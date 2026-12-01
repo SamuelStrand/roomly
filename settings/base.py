@@ -2,6 +2,7 @@ import os
 
 from django.urls import reverse_lazy
 
+from settings.beat import BEAT_SCHEDULE
 from settings.conf import *  # noqa: F403
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -114,6 +115,7 @@ CACHES = {
 }
 
 CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "max_retries": 2,
     "global_keyprefix": f"{REDIS_KEY_PREFIX}:broker:",
     "socket_connect_timeout": REDIS_SOCKET_TIMEOUT,
     "socket_timeout": REDIS_SOCKET_TIMEOUT,
@@ -123,6 +125,37 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Qyzylorda"
 USE_I18N = True
 USE_TZ = True
+
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_ENABLE_UTC = USE_TZ
+CELERY_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_IGNORE_RESULT = True
+
+CELERY_TASK_PUBLISH_RETRY = True
+CELERY_TASK_PUBLISH_RETRY_POLICY = {
+    "max_retries": 2,
+    "interval_start": 0.2,
+    "interval_step": 0.2,
+    "interval_max": 0.5,
+}
+CELERY_BROKER_POOL_ACQUIRE_TIMEOUT = 2
+CELERY_BEAT_SCHEDULE = BEAT_SCHEDULE
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "celery_dispatch_console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        "apps.abstracts.dispatch": {
+            "handlers": ["celery_dispatch_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
 
 
 STATIC_URL = "static/"
