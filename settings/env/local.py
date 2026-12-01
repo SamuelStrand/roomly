@@ -17,7 +17,7 @@ DATABASES = {
 if config("ROOMLY_USE_POSTGRES", default=False, cast=bool):
     DATABASES["default"] = {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": config("ROOMLY_POSTGRES_DB"), 
+        "NAME": config("ROOMLY_POSTGRES_DB"),
         "USER": config("ROOMLY_POSTGRES_USER"),
         "PASSWORD": config("ROOMLY_POSTGRES_PASSWORD"),
         "HOST": config("ROOMLY_POSTGRES_HOST"),

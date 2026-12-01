@@ -1,7 +1,6 @@
 services:
   postgres:
     image: postgres:latest
-    container_name: postgres
     environment:
       POSTGRES_DB: ${ROOMLY_POSTGRES_DB:-roomly}
       POSTGRES_USER: ${ROOMLY_POSTGRES_USER:-roomly}
@@ -22,15 +21,10 @@ services:
 
   redis:
     image: redis:latest
-    container_name: redis_container
-    environment:
-      - REDIS_PASSWORD=${ROOMLY_REDIS_PASSWORD}
-      - REDIS_USER=${ROOMLY_REDIS_USER}
-      - REDIS_USER_PASSWORD=${ROOMLY_REDIS_USER_PASSWORD}
     ports:
       - "127.0.0.1:${ROOMLY_REDIS_PORT:-6379}:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "$$REDIS_PASSWORD", "ping"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 30s
       timeout: 10s
       retries: 5
