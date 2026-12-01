@@ -2,6 +2,7 @@ from django.db.models import DateTimeField, Model
 from django.utils import timezone as django_timezone
 from django.utils.translation import gettext_lazy as _
 
+
 class AbstractBaseModel(Model):
     """Keep timestamps while leaving marked rows visible to queries."""
 
