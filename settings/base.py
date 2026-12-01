@@ -1,6 +1,7 @@
 import os
 
 from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy as _
 
 from settings.conf import *  # noqa: F403
 
@@ -119,7 +120,14 @@ CELERY_BROKER_TRANSPORT_OPTIONS = {
     "socket_timeout": REDIS_SOCKET_TIMEOUT,
 }
 
-LANGUAGE_CODE = "en-us"
+#Internationalization
+LANGUAGE_CODE = "en"
+LANGUAGES = [
+    ("en", _("English")),
+    ("ru", _("Russian")),
+    ("kk", _("Kazakh")),
+]
+LOCALE_PATHS=(os.path.join(BASE_DIR, "locale"),)
 TIME_ZONE = "Asia/Qyzylorda"
 USE_I18N = True
 USE_TZ = True
