@@ -1,5 +1,7 @@
 import os
 
+from decouple import config
+
 from settings.base import *  # noqa: F403
 
 DEBUG = True
@@ -11,3 +13,13 @@ DATABASES = {
         "NAME": os.path.join(BASE_DIR, "db.sqlite3"),  # noqa: F405
     },
 }
+
+if config("ROOMLY_USE_POSTGRES", default=False, cast=bool):
+    DATABASES["default"] = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": config("ROOMLY_POSTGRES_DB"), 
+        "USER": config("ROOMLY_POSTGRES_USER"),
+        "PASSWORD": config("ROOMLY_POSTGRES_PASSWORD"),
+        "HOST": config("ROOMLY_POSTGRES_HOST"),
+        "PORT": config("ROOMLY_POSTGRES_PORT"),
+    }
