@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
+from django.utils.translation import override
 from rest_framework.test import APITestCase
 
 from apps.api.views import ContractExampleViewSet
@@ -219,3 +220,69 @@ class ContractExampleTests(APITestCase):
         response = self.client.get("/admin/")
 
         self.assertEqual(response.status_code, 200)
+
+class LocalizedErrorTest(APITestCase):
+    """Check that error codes stay the same while messages are translated"""
+    @classmethod
+    def setUpTestData(cls)->None:
+        """Create an admin and a building used by a room"""
+        cls.user=CustomUser.objects.create_superuser(
+            email="admin@example.com",full_name="Test admin"
+        )
+        cls.building=Building.objects.create(name="Main")
+        Space.objects.create(
+            building=cls.building,
+            space_type=SpaceType.objects.create(name="Classroom"),
+            name="Room101",
+            number="101",
+            floor=1,
+            capacity=10
+        )
+    def setUp(self)->None:
+        """Sign in for the API requests"""
+        self.client.force_login(self.user)
+
+    def test_field_error(self)->None:
+        """A DRF field error in three languages"""
+        messages={
+            "en":"Ensure this value is greater than or equal to 1.",
+            "ru":"Убедитесь, что это значение больше либо равно 1.",
+            "kk":"Бұл мән кемінде 1 болуы керек.",
+        }
+        for language,message in messages.items():
+            with self.subTest(language=language),override(language):
+                response=self.client.post(VALIDATE_URL,{"number":0},format="json")
+
+                self.assertEqual(response.status_code,400)
+                self.assertEqual(
+                    response.json(),
+                    {"errors":{"number":[{"code":"min_value","message":message}]}},
+                )
+
+    def test_project_error(self)->None:
+        """A ROOMLY conflict error from the project catalog."""
+        messages={
+            "en":"This record is referenced by other records.",
+            "ru":"На эту запись ссылаются другие записи.",
+            "kk":"Бұл жазбаға басқа жазбалар сілтеме жасайды.",
+        }
+
+        buildings=Building.objects.filter(pk=self.building.pk)
+        for language,message in messages.items():
+            with(
+                self.subTest(language=language),
+                override(language),
+                patch.object(
+                    ContractExampleViewSet,
+                    "get_queryset",
+                    side_effect=buildings.delete,
+                ),
+            ):
+                response=self.client.get(LIST_URL)
+
+                self.assertEqual(response.status_code,409)
+                self.assertEqual(
+                    response.json(),
+                    {"errors":{"detail":{"code":"protected","message":message}}},
+                )
+                
