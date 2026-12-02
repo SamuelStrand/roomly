@@ -5,6 +5,7 @@ from django.http import HttpRequest
 from unfold.admin import ModelAdmin, TabularInline
 
 from apps.schedules.admin import OpeningHoursInline
+from apps.spaces.locking import SpaceLockForm
 from apps.spaces.models import (
     Building,
     Equipment,
@@ -71,6 +72,7 @@ class SpaceEquipmentInline(TabularInline):
 class SpaceAdmin(ModelAdmin):
     """Search,filters,autocomplete and equipment inline in rooms"""
 
+    form = SpaceLockForm
     list_display = (
         "number",
         "name",

@@ -304,7 +304,76 @@ notifications or send email automatically.
 
 Validation is implemented in model `clean()` methods and is called by Admin
 forms. Django's ordinary `save()` does not call `full_clean()`: when creating or
-editing domain records from the shell, call `full_clean()` before `save()`.
+editing rooms, bookings or schedules from code or the shell, use
+`save_with_locks()` (see below). For other records, call `full_clean()` before
+`save()`.
+
+## Write protocol
+
+Booking writes and schedule edits take the same locks, defined in
+[apps/spaces/locking.py](apps/spaces/locking.py): the affected `Space` rows in
+ascending primary key order, then the row being written. Validation runs after
+the locks are held. An instance that was changed since it was read is rejected
+with the `stale` code.
+
+| Operation | Rooms locked |
+| --- | --- |
+| Booking create, edit, status change | Old and new room |
+| Blocked period create, change | Old and new room |
+| Opening hours create, change, including the Space page inline | The room |
+| Room edit and deactivation | The room |
+
+Outside the protocol: blocked period deletion (it only frees time), room
+creation, room deletion (disabled in Admin), soft `delete()` (availability
+ignores `deleted_at`), applicant deactivation, catalog records and
+notifications. `QuerySet.update()` takes none of these locks and leaves
+`updated_at` unchanged, so do not use it for the operations in the table.
+
+Admin forms use `SpaceLockForm`; the locks last until Admin's transaction ends
+and errors appear in the form. Other code calls `save_with_locks(instance)`.
+
+An API handler builds or updates the instance and saves it with the helper
+instead of `serializer.save()`. `api_exception_handler` already turns the
+Django `ValidationError`, including `stale`, into a 400 response.
+
+~~~python
+def perform_create(self, serializer):
+    booking = Booking(user=self.request.user, **serializer.validated_data)
+    save_with_locks(booking)
+    serializer.instance = booking
+
+def perform_update(self, serializer):
+    booking = serializer.instance
+    for field, value in serializer.validated_data.items():
+        setattr(booking, field, value)
+    save_with_locks(booking)  # A move locks the old and the new room.
+~~~
+
+A periodic job saves one record per transaction. Do not wrap the loop in
+`atomic()`: room locks would then be taken out of order.
+
+~~~python
+for booking in Booking.objects.filter(
+    status=Booking.Status.APPROVED,
+    end_time__lte=timezone.now(),
+):
+    booking.status = Booking.Status.COMPLETED
+    try:
+        save_with_locks(booking)
+    except ValidationError:
+        continue  # Changed meanwhile or invalid; check it on the next run.
+~~~
+
+### SQLite and PostgreSQL
+
+SQLite ignores `select_for_update()`, so the protocol gives no concurrency
+guarantee there. Use PostgreSQL wherever writes can happen in parallel. The
+concurrent tests are skipped on SQLite; run them with `ROOMLY_USE_POSTGRES=true`
+and the PostgreSQL settings:
+
+~~~bash
+python manage.py test apps.bookings
+~~~
 
 ## Timestamps and deletion
 
