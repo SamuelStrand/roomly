@@ -17,6 +17,6 @@ class NotificationViewSet(ModelViewSet):
 
     def get_queryset(self) -> QuerySet[Notification]:
         return Notification.objects.filter(
-            recipient_is=self.request.user.pk,
-            deleted_at__is_null=True,
-        ).order_by("-created_ at", "-pk")
+            recipient_id=self.request.user.pk,
+            deleted_at__isnull=True,
+        ).order_by("-created_at", "-pk")

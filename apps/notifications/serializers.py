@@ -10,12 +10,12 @@ class NotificationSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
     class Meta:
         model = Notification
         fields = ("id", "booking", "recipient", "message", "is_read", "created_at")
-        translated_fields = ("message")
+        translated_fields = ("message", )
         read_only_fields = ("id", "created_at")
 
     def get_fields(self):
         """make a read statet writable only when editing existing notice."""
-        fields = super.get_fields()
+        fields = super().get_fields()
         fields["is_read"].read_only = self.instance is None
         return fields
 
@@ -24,7 +24,7 @@ class NotificationSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
         if self.instance is not None and hasattr(data, "keys"):
             errors = {
                 field: [_("Only the read state can be changed.")]
-                for field in set(data)
+                for field in set(data) - {"is_read"}
             }
             if errors:
                 raise ValidationError(errors, code="immutable")
