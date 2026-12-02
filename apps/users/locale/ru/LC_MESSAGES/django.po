@@ -38,3 +38,11 @@ msgstr ""
 #: apps/users/models.py
 msgid "Preferred language"
 msgstr "Предпочтительный язык"
+
+#: apps/users/authentication.py
+msgid "CSRF validation failed."
+msgstr "Не удалось проверить CSRF-токен."
+
+#: apps/users/views.py
+msgid "Invalid email or password."
+msgstr "Неверная электронная почта или пароль."

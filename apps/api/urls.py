@@ -1,3 +1,4 @@
+from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from apps.api.views import ContractExampleViewSet
@@ -11,4 +12,7 @@ router.register(
     basename="contract-example",
 )
 
-urlpatterns = router.urls
+urlpatterns = [
+    path("auth/", include("apps.users.urls")),
+    *router.urls,
+]

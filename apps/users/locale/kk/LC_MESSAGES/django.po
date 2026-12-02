@@ -36,3 +36,11 @@ msgstr ""
 #: apps/users/models.py
 msgid "Preferred language"
 msgstr "Қалаған тіл"
+
+#: apps/users/authentication.py
+msgid "CSRF validation failed."
+msgstr "CSRF токенін тексеру сәтсіз аяқталды."
+
+#: apps/users/views.py
+msgid "Invalid email or password."
+msgstr "Электрондық пошта немесе құпиясөз қате."
