@@ -13,7 +13,7 @@ from apps.abstracts.translations import (
     get_language_code,
     get_translated_value,
 )
-from apps.spaces.models import Building 
+from apps.spaces.models import Building
 
 TRANSLATIONS={"en":"Main building","ru":"Главный корпус","kk":"Негізгі ғимарат"}
 
