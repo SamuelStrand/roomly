@@ -2,7 +2,6 @@ from unittest.mock import patch
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
-from django.utils.translation import override
 from rest_framework.test import APITestCase
 
 from apps.api.views import ContractExampleViewSet
@@ -242,6 +241,10 @@ class LocalizedErrorTest(APITestCase):
         """Sign in for the API requests"""
         self.client.force_login(self.user)
 
+    def use_language(self,language:str)->None:
+            """Save the language: the middleware reads it on each request"""
+            CustomUser.objects.filter(pk=self.user.pk).update(preferred_language=language)
+
     def test_field_error(self)->None:
         """A DRF field error in three languages"""
         messages={
@@ -250,7 +253,8 @@ class LocalizedErrorTest(APITestCase):
             "kk":"Бұл мән кемінде 1 болуы керек.",
         }
         for language,message in messages.items():
-            with self.subTest(language=language),override(language):
+            self.use_language(language)
+            with self.subTest(language=language):
                 response=self.client.post(VALIDATE_URL,{"number":0},format="json")
 
                 self.assertEqual(response.status_code,400)
@@ -269,9 +273,9 @@ class LocalizedErrorTest(APITestCase):
 
         buildings=Building.objects.filter(pk=self.building.pk)
         for language,message in messages.items():
+            self.use_language(language)
             with(
                 self.subTest(language=language),
-                override(language),
                 patch.object(
                     ContractExampleViewSet,
                     "get_queryset",
