@@ -3,6 +3,7 @@ from rest_framework.routers import SimpleRouter
 
 from apps.api.views import ContractExampleViewSet
 from apps.users.views import CustomUserViewSet
+from apps.notifications.views import NotificationViewSet 
 
 app_name = "api"
 
@@ -17,6 +18,12 @@ router.register(
     viewset=CustomUserViewSet,
     basename="user",
 )
+router.register(
+    prefix="notifications",
+    viewset=NotificationViewSet,
+    basename="notification",
+)
+
 
 urlpatterns = [
     path("auth/", include("apps.users.urls")),
