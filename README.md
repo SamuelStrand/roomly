@@ -390,6 +390,26 @@ booking does not cancel it or release its interval.
 The diagram covers the ten domain models. Django's built-in authentication,
 session, content type, and Admin log tables are omitted for readability.
 
+## Translations
+
+Roomly supports English (`en`, default), Russian (`ru`) and Kazakh (`kk`).
+Each app keeps its own catalog in `apps/<app>/locale/`. See
+[docs/i18n.md](docs/i18n.md) for the rules and the translated data contract.
+
+Install GNU gettext (`winget install --id mlocati.GetText -e` on Windows,
+`brew install gettext` on macOS, `sudo apt install gettext` on Linux).
+Compile the catalogs after cloning and after every `.po` change:
+
+~~~powershell
+.\.venv\Scripts\python.exe manage.py compilemessages --ignore .venv --ignore venv
+~~~
+
+After adding translatable strings, update the catalogs and fill in the new
+RU and KK entries:
+
+~~~powershell
+.\.venv\Scripts\python.exe manage.py makemessages --locale ru --locale kk --add-location file --no-obsolete
+~~~
 
 ## Development checks
 
