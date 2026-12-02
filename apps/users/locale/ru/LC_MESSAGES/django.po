@@ -46,3 +46,19 @@ msgstr "Не удалось проверить CSRF-токен."
 #: apps/users/views.py
 msgid "Invalid email or password."
 msgstr "Неверная электронная почта или пароль."
+
+#: apps/users/permissions.py
+msgid "You do not have access to this account."
+msgstr "У вас нет доступа к этому аккаунту."
+
+#: apps/users/serializers.py
+msgid "This field is not writable."
+msgstr "Это поле нельзя изменить."
+
+#: apps/users/serializers.py
+msgid "A user with this email already exists."
+msgstr "Пользователь с такой почтой уже существует."
+
+#: apps/users/services.py
+msgid "The last active superuser cannot be archived."
+msgstr "Последнего активного суперпользователя нельзя архивировать."
