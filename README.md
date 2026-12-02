@@ -375,6 +375,12 @@ and the PostgreSQL settings:
 python manage.py test apps.bookings
 ~~~
 
+Verified with PostgreSQL 16.13 and `ROOMLY_USE_POSTGRES=true`.
+`python manage.py check` reported no issues, and `python manage.py migrate`
+applied all migrations on a fresh database.
+`python manage.py test apps.bookings` passed all 18 tests, including all 10
+concurrency tests, with zero skips.
+
 ## Timestamps and deletion
 
 All ten concrete domain models inherit `created_at`, `updated_at`, and nullable
