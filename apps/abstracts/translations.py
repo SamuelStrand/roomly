@@ -128,8 +128,12 @@ class TranslatedFieldsSerializerMixin:
     def get_fields(self) -> dict[str, Field]:
         """Replace each translated field with the display and input fields."""
         fields: dict[str, Field] = super().get_fields()
+        self.canonical_fields: dict[str, Field] = {}   
         for field_name in self.Meta.translated_fields:
             model_field = self.Meta.model._meta.get_field(field_name)
+            canonical_field: Field = fields[field_name]               
+            canonical_field.bind(field_name=field_name, parent=self)  
+            self.canonical_fields[field_name] = canonical_field       
             fields[field_name] = TranslatedTextField()
             fields[f"{field_name}{TRANSLATIONS_SUFFIX}"] = TranslationsSerializer(
                 write_only=True,
@@ -146,9 +150,26 @@ class TranslatedFieldsSerializerMixin:
             )
             if translations is None:
                 continue
+            translations[settings.LANGUAGE_CODE] = self.validate_canonical_text(
+                field_name=field_name,
+                text=translations[settings.LANGUAGE_CODE],
+            )
             for language, text in translations.items():
                 attrs[get_translation_field_name(field_name, language)] = text
         return attrs
+
+    def validate_canonical_text(self, field_name: str, text: str) -> str:
+        """Check the English text with the model rules, such as unique=True."""
+        try:
+            return self.canonical_fields[field_name].run_validation(text)
+        except ValidationError as error:
+            raise ValidationError(
+                {
+                    f"{field_name}{TRANSLATIONS_SUFFIX}": {
+                        settings.LANGUAGE_CODE: error.detail,
+                    }
+                }
+            ) from error
 
 
 # ----------------------------------------------
