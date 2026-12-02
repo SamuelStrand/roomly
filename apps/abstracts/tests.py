@@ -129,9 +129,11 @@ class TranslatedFieldsTests(SimpleTestCase):
     def test_admin_form(self)->None:
         """A new text needs all languages,old rows can stay English only"""
         new_form=self.form_class(data={"name":"Main","name_ru":"","name_kk":""})
+        old_building=self.model(id=2,name="Library")
+        old_building._state.adding=False
         old_form=self.form_class(
             data={"name":"Library","name_ru":"","name_kk":""},
-            instance=self.model(id=2,name="Library"),
+            instance=old_building,
             )
         self.assertEqual(
             new_form.errors.get_json_data(),
@@ -151,6 +153,19 @@ class TranslatedFieldsTests(SimpleTestCase):
             },
         )
         self.assertTrue(old_form.is_valid(),old_form.errors)
+
+    def test_admin_form_with_initial_name(self)->None:
+        """A new row needs all languages even when the name was prefilled"""
+        form=self.form_class(
+            initial={"name":"Main"},
+            data={"name":"Main","name_ru":"","name_kk":""},
+        )
+
+        self.assertNotIn("name",form.changed_data)
+        self.assertEqual(
+            sorted(form.errors.as_data()),
+            ["name_kk","name_ru"],
+        )
     
     def get_model_values(self,translations:dict[str,str])->dict[str,str]:
         """Return the model field values for the translations"""

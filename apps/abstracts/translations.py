@@ -179,9 +179,9 @@ class TranslatedFieldsFormMixin:
     """
     Mixin for an Admin ModelForm with translated text.
 
-    translated_fields = ("name",): when one of name, name_ru, name_kk
-    is new or changed, all three must be filled in. Old rows keep
-    their English text when other fields change.
+    translated_fields = ("name",): a new row, or a row where one of
+    name, name_ru, name_kk changed, needs all three filled in.
+    Old rows keep their English text when other fields change.
     """
 
     translated_fields: tuple[str, ...] = ()
@@ -194,7 +194,10 @@ class TranslatedFieldsFormMixin:
                 get_translation_field_name(field_name, language)
                 for language in get_language_codes()
             ]
-            if not any(name in self.changed_data for name in form_field_names):
+            is_text_changed: bool = any(
+                name in self.changed_data for name in form_field_names
+            )
+            if not self.instance._state.adding and not is_text_changed:
                 continue
             for name in form_field_names:
                 if not cleaned_data.get(name):
