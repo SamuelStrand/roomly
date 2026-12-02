@@ -1,4 +1,3 @@
-
 from typing import Any
 
 from django.contrib import admin, messages
@@ -7,6 +6,7 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import QuerySet
+from django.forms import ModelForm
 from django.http import HttpRequest
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin
@@ -14,6 +14,7 @@ from unfold.decorators import display
 from unfold.forms import AdminPasswordChangeForm
 
 from apps.users.forms import CustomUserChangeForm, CustomUserCreationForm
+from apps.users.language import invalidate_preferred_language_on_commit
 from apps.users.models import CustomUser
 
 Fieldsets = tuple[tuple[str, dict[str, Any]], ...]
@@ -80,6 +81,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                     "phone",
                     "identity_number",
                     "role",
+                    "preferred_language",
                 ),
             },
         ),
@@ -121,6 +123,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                     "phone",
                     "identity_number",
                     "role",
+                    "preferred_language",
                     "password1",
                     "password2",
                 ),
@@ -152,6 +155,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                     "phone",
                     "identity_number",
                     "role",
+                    "preferred_language",
                     "is_active",
                 ),
             },
@@ -181,6 +185,18 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         if obj is None:
             return self.add_fieldsets
         return self.fieldsets
+
+    def save_model(
+        self,
+        request: HttpRequest,
+        obj: CustomUser,
+        form: ModelForm,
+        change: bool,
+    ) -> None:
+        """Invalidate the preference cache after an Admin language edit."""
+        super().save_model(request, obj, form, change)
+        if "preferred_language" in form.changed_data:
+            invalidate_preferred_language_on_commit(obj)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Require a superuser even if add permission was granted directly."""

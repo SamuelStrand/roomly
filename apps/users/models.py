@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
@@ -11,6 +12,7 @@ from django.db.models import (
     EmailField,
     TextChoices,
 )
+from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
 
@@ -88,6 +90,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, AbstractBaseModel):
     PHONE_MAX_LENGTH = 30
     IDENTITY_NUMBER_MAX_LENGTH = 50
     ROLE_MAX_LENGTH = 20
+    LANGUAGE_CODE_MAX_LENGTH = 2
 
     class Role(TextChoices):
         """Describe a user's university role, independently of permissions."""
@@ -126,6 +129,12 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, AbstractBaseModel):
         max_length=ROLE_MAX_LENGTH,
         choices=Role.choices,
         default=Role.STUDENT,
+    )
+    preferred_language = CharField(
+        verbose_name=_("Preferred language"),
+        max_length=LANGUAGE_CODE_MAX_LENGTH,
+        choices=settings.LANGUAGES,
+        default=settings.LANGUAGE_CODE,
     )
     is_active = BooleanField(
         verbose_name="Active",

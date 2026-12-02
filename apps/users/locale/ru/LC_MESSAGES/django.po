@@ -34,3 +34,7 @@ msgstr ""
 #: apps/users/forms.py
 msgid "Change password"
 msgstr ""
+
+#: apps/users/models.py
+msgid "Preferred language"
+msgstr "Предпочтительный язык"
