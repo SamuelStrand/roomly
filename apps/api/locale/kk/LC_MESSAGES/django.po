@@ -24,3 +24,9 @@ msgstr "Бұл әрекет бар деректерге қайшы келеді.
 #: apps/api/exceptions.py
 msgid "This record is referenced by other records."
 msgstr "Бұл жазбаға басқа жазбалар сілтеме жасайды."
+
+msgid "Too many requests."
+msgstr "Сұраулар тым көп."
+
+msgid "Service temporarily unavailable."
+msgstr "Қызмет уақытша қолжетімсіз."

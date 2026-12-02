@@ -1,4 +1,4 @@
-from decouple import config
+from decouple import Csv, config
 from django.core.exceptions import ImproperlyConfigured
 
 LOCAL_ENV_ID = "local"
@@ -33,6 +33,12 @@ REDIS_SOCKET_TIMEOUT: float = config(
     cast=float,
 )
 RATE_KEY_PREFIX: str = f"{REDIS_KEY_PREFIX}:rate"
+
+RATE_TRUSTED_PROXIES: list[str] = config(
+    "ROOMLY_RATE_TRUSTED_PROXIES",
+    default="",
+    cast=Csv(),
+)
 
 if ENV_ID not in ENV_IDS:
     raise ImproperlyConfigured(

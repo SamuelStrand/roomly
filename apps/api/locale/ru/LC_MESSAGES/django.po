@@ -26,3 +26,9 @@ msgstr "Операция конфликтует с существующими д
 #: apps/api/exceptions.py
 msgid "This record is referenced by other records."
 msgstr "На эту запись ссылаются другие записи."
+
+msgid "Too many requests."
+msgstr "Слишком много запросов."
+
+msgid "Service temporarily unavailable."
+msgstr "Сервис временно недоступен."
