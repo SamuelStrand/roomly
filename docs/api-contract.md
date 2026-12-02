@@ -70,6 +70,11 @@ booking-create — Kuanysh, BKG-02; digest — Yerassyl, NTF-05.
 2. CommonMiddleware
 3. CsrfViewMiddleware
 4. AuthenticationMiddleware
+5. PreferredLanguageMiddleware
+
+Signed-in requests use the language saved on the account. Anonymous requests
+use a supported `Accept-Language` preference and fall back to English (`en`).
+The response reports the selected language in `Content-Language`.
 
 ## API example
 

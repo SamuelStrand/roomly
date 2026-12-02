@@ -1,7 +1,9 @@
 import os
 
 from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy as _
 
+from settings.beat import BEAT_SCHEDULE
 from settings.conf import *  # noqa: F403
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -53,6 +55,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.users.middleware.PreferredLanguageMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -114,15 +117,54 @@ CACHES = {
 }
 
 CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "max_retries": 2,
     "global_keyprefix": f"{REDIS_KEY_PREFIX}:broker:",
     "socket_connect_timeout": REDIS_SOCKET_TIMEOUT,
     "socket_timeout": REDIS_SOCKET_TIMEOUT,
 }
 
-LANGUAGE_CODE = "en-us"
+#Internationalization
+LANGUAGE_CODE = "en"
+LANGUAGES = [
+    ("en", _("English")),
+    ("ru", _("Russian")),
+    ("kk", _("Kazakh")),
+]
+LOCALE_PATHS=(os.path.join(BASE_DIR, "locale"),)
 TIME_ZONE = "Asia/Qyzylorda"
 USE_I18N = True
 USE_TZ = True
+
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_ENABLE_UTC = USE_TZ
+CELERY_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_IGNORE_RESULT = True
+
+CELERY_TASK_PUBLISH_RETRY = True
+CELERY_TASK_PUBLISH_RETRY_POLICY = {
+    "max_retries": 2,
+    "interval_start": 0.2,
+    "interval_step": 0.2,
+    "interval_max": 0.5,
+}
+CELERY_BROKER_POOL_ACQUIRE_TIMEOUT = 2
+CELERY_BEAT_SCHEDULE = BEAT_SCHEDULE
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "celery_dispatch_console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        "apps.abstracts.dispatch": {
+            "handlers": ["celery_dispatch_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
 
 
 STATIC_URL = "static/"
@@ -134,7 +176,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 UNFOLD = {
     "SITE_TITLE": "Roomly Admin",
     "SITE_HEADER": "Roomly",
-    "SITE_SUBHEADER": "Room booking administration",
+    "SITE_SUBHEADER": _("Room booking administration"),
     "SITE_SYMBOL": "meeting_room",
     "SITE_URL": None,
     "SHOW_VIEW_ON_SITE": False,
@@ -160,21 +202,21 @@ UNFOLD = {
         "show_all_applications": True,
         "navigation": [
             {
-                "title": "Roomly",
+                "title": _("Roomly"),
                 "items": [
                     {
-                        "title": "Overview",
+                        "title": _("Overview"),
                         "icon": "home",
                         "link": reverse_lazy("admin:index"),
                     },
                 ],
             },
             {
-                "title": "Administration",
+                "title": _("Administration"),
                 "separator": True,
                 "items": [
                     {
-                        "title": "Users",
+                        "title": _("Users"),
                         "icon": "group",
                         "link": reverse_lazy(
                             "admin:users_customuser_changelist",
@@ -182,7 +224,7 @@ UNFOLD = {
                         "permission": "apps.users.admin.can_view_users",
                     },
                     {
-                        "title": "Groups",
+                        "title": _("Groups"),
                         "icon": "admin_panel_settings",
                         "link": reverse_lazy("admin:auth_group_changelist"),
                         "permission": "apps.users.admin.can_view_groups",

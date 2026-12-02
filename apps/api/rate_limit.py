@@ -4,7 +4,7 @@ from ipaddress import ip_address, ip_network
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext
 from redis import Redis
 from redis.exceptions import RedisError
 from rest_framework.exceptions import NotAuthenticated, Throttled
@@ -103,7 +103,7 @@ def rate_limit(scope: str, limit: int, per: str, bucket: str):
             if count > limit:
                 raise Throttled(
                     wait=max(ttl, 1000) / 1000,
-                    detail=gettext_lazy("Too many requests.")
+                    detail=gettext("Too many requests.")
                 )
             return view(self, request, *args, **kwargs)
 

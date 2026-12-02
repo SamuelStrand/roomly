@@ -2,7 +2,7 @@ import os
 
 from decouple import config
 
-from settings.base import *  # noqa: F403
+from settings.base import *
 
 DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
@@ -10,7 +10,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.path.join(BASE_DIR, "db.sqlite3"),  # noqa: F405
+        "NAME": os.path.join(BASE_DIR, "db.sqlite3"),
     },
 }
 
@@ -23,3 +23,7 @@ if config("ROOMLY_USE_POSTGRES", default=False, cast=bool):
         "HOST": config("ROOMLY_POSTGRES_HOST"),
         "PORT": config("ROOMLY_POSTGRES_PORT"),
     }
+    
+
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "roomly@example.test"
