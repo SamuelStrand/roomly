@@ -243,6 +243,14 @@ using the same lock exited with code `73`.
   If you write to a different database, pass the same `using` value.
 - The five Beat slots start off. When a task appears in `inspect registered`, add its slot to `ACTIVE_BEAT_SLOTS` in `settings/beat.py`. Restart Beat.
 
+### Completing ended bookings
+
+Beat runs `apps.bookings.tasks.complete_ended_bookings` every five minutes
+(the `complete-ended-bookings` slot). It moves approved, not archived bookings
+whose end time has passed to `completed`, rechecking each row under the room
+lock. The worker logs `selected`, `updated` and `skipped`; a skipped row was
+changed meanwhile and is checked again on the next run. Running it twice is safe.
+
 ### Retry or send again
 
 - Retry only errors that may go away. Start with up to three retries. Use backoff up to 30 seconds and jitter, a small random wait.
