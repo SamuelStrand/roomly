@@ -251,7 +251,23 @@ whose end time has passed to `completed`, rechecking each row under the room
 lock. The worker logs `selected`, `updated` and `skipped`; a skipped row was
 changed meanwhile and is checked again on the next run. Running it twice is safe.
 
-### Retry or send again
+### Booking notices
+
+Submitting, approving, rejecting and cancelling a booking (API or Admin, also
+cancellation through DELETE) queues a notice after commit. The task writes one
+`Notification` in the applicant's preferred language. Event keys:
+`booking-submitted:<id>`, `booking-approved:<id>`, `booking-rejected:<id>`,
+`booking-cancelled:<id>`. `Notification.event_key` is unique, so a repeated task
+adds nothing. Database errors are retried three times with backoff up to 30 s.
+
+If the web log shows `task_enqueue_failed` with `event_id=booking-approved:12`,
+the booking is saved but the notice is not queued. When Redis is back, check the
+booking and send the same event again (`approved` and `12` come from the key):
+
+~~~bash
+python manage.py shell -c "from apps.bookings.models import Booking; from apps.bookings.services import queue_notice; queue_notice(Booking.objects.get(pk=12), 'approved')"
+~~~
+
 
 - Retry only errors that may go away. Start with up to three retries. Use backoff up to 30 seconds and jitter, a small random wait.
 - If the log shows `task_enqueue_failed`, find the event by its ID. Check that

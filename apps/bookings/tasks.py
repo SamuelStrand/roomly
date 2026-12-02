@@ -3,13 +3,84 @@ from datetime import datetime
 
 from celery import shared_task
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.utils import timezone
+from django.db import InterfaceError, OperationalError, transaction
+from django.utils import timezone, translation
+from django.utils.translation import gettext_lazy as _
 
+from apps.abstracts.translations import get_language_code
 from apps.bookings.models import Booking
+from apps.notifications.models import Notification
 from apps.spaces.locking import lock_for_write
 
 logger = logging.getLogger(__name__)
+
+RETRY = {
+    "autoretry_for": (OperationalError, InterfaceError),
+    "max_retries": 3,
+    "retry_backoff": True,
+    "retry_backoff_max": 30,
+    "retry_jitter": True,
+}
+
+# Keyed by the booking status of the event.
+NOTICE_TEMPLATES = {
+    "pending": _(
+        "Your booking request for %(room)s on %(period)s (%(purpose)s) "
+        "has been received."
+    ),
+    "approved": _(
+        "Your booking for %(room)s on %(period)s (%(purpose)s) has been approved."
+    ),
+    "rejected": _(
+        "Your booking for %(room)s on %(period)s (%(purpose)s) has been rejected. "
+        "Reason: %(reason)s"
+    ),
+    "cancelled": _(
+        "Your booking for %(room)s on %(period)s (%(purpose)s) has been cancelled."
+    ),
+}
+
+
+def _create_notice(booking_id: int, event_key: str, snapshot: dict) -> None:
+    """Describe the committed event in the applicant's language, once."""
+    booking = (
+        Booking.objects.select_related("user").filter(pk=booking_id).first()
+    )
+    if booking is None:
+        logger.warning("event=booking_notice_skipped event_id=%s", event_key)
+        return
+    language = get_language_code(booking.user.preferred_language)
+    start, end = (
+        timezone.localtime(datetime.fromisoformat(snapshot[name]))
+        for name in ("start", "end")
+    )
+    with translation.override(language):
+        message = str(NOTICE_TEMPLATES[snapshot["status"]]) % {
+            "room": snapshot["room"],
+            "period": f"{start:%d.%m.%Y %H:%M}-{end:%H:%M}",
+            "purpose": snapshot["purpose"][language],
+            "reason": snapshot["rejection_reason"][language],
+        }
+    Notification.objects.get_or_create(
+        event_key=event_key,
+        defaults={
+            "recipient": booking.user,
+            "booking": booking,
+            "message": message,
+        },
+    )
+
+
+@shared_task(**RETRY)
+def create_booking_receipt(booking_id: int, event_key: str, snapshot: dict) -> None:
+    _create_notice(booking_id, event_key, snapshot)
+
+
+@shared_task(**RETRY)
+def create_booking_decision_notice(
+    booking_id: int, event_key: str, snapshot: dict
+) -> None:
+    _create_notice(booking_id, event_key, snapshot)
 
 
 def _complete(pk: int, now: datetime) -> bool:

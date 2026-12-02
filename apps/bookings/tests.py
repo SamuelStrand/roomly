@@ -2,6 +2,7 @@ from collections.abc import Callable
 from datetime import datetime, time, timedelta
 from threading import Barrier, Event, Thread
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
@@ -12,6 +13,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.bookings.models import Booking
+from apps.bookings.tasks import (
+    create_booking_decision_notice,
+    create_booking_receipt,
+)
 from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.spaces.locking import lock_for_write, save_with_locks
 from apps.spaces.models import Building, Space, SpaceType
@@ -22,6 +27,11 @@ class RoomFixture:
     """Two rooms open 08:00-20:00 on the weekday used by the tests."""
 
     def setUp(self) -> None:
+        # Never publish test bookings to the real broker.
+        self.receipt, self.decision = (
+            self.mock_delay(task)
+            for task in (create_booking_receipt, create_booking_decision_notice)
+        )
         self.day = timezone.localdate() + timedelta(days=7)
         self.user = CustomUser.objects.create_superuser(
             email="admin@example.com",
@@ -50,6 +60,11 @@ class RoomFixture:
             )
             for room in (self.room, self.other_room)
         )
+
+    def mock_delay(self, task: object) -> object:
+        patcher = patch.object(task, "delay")
+        self.addCleanup(patcher.stop)
+        return patcher.start()
 
     def at(self, hour: int) -> datetime:
         return timezone.make_aware(datetime.combine(self.day, time(hour)))

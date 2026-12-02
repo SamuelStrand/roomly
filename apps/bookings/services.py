@@ -4,12 +4,22 @@ from datetime import datetime
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import PermissionDenied
 
-from apps.abstracts.translations import get_translation_field_name
+from apps.abstracts.dispatch import enqueue_on_commit
+from apps.abstracts.translations import (
+    get_language_codes,
+    get_translated_value,
+    get_translation_field_name,
+)
 from apps.bookings.models import Booking
+from apps.bookings.tasks import (
+    create_booking_decision_notice,
+    create_booking_receipt,
+)
 from apps.spaces.locking import save_with_locks
 from apps.spaces.models import Space
 from apps.users.models import CustomUser
@@ -25,9 +35,42 @@ def can_view_all(user: CustomUser) -> bool:
     )
 
 
+def queue_notice(booking: Booking, event: str) -> None:
+    """
+    Send a notice after commit.
+
+    event: submitted, approved, rejected or cancelled. The snapshot freezes
+    what happened, so a late job does not describe a newer state.
+    """
+    event_key = f"booking-{event}:{booking.pk}"
+    snapshot = {
+        "status": "pending" if event == "submitted" else event,
+        "room": str(booking.space),
+        "start": booking.start_time.isoformat(),
+        "end": booking.end_time.isoformat(),
+        **{
+            name: {
+                language: get_translated_value(booking, name, language)
+                for language in get_language_codes()
+            }
+            for name in ("purpose", "rejection_reason")
+        },
+    }
+    task = (
+        create_booking_receipt
+        if event == "submitted"
+        else create_booking_decision_notice
+    )
+    enqueue_on_commit(
+        task, event_id=event_key, args=(booking.pk, event_key, snapshot)
+    )
+
+
 def create_booking(user: CustomUser, data: dict[str, Any]) -> Booking:
     booking = Booking(**data, user=user)
-    save_with_locks(booking)
+    with transaction.atomic():
+        save_with_locks(booking)
+        queue_notice(booking, "submitted")
     return booking
 
 
@@ -54,10 +97,14 @@ def check_can_cancel(booking: Booking, user: CustomUser) -> None:
 def archive_booking(booking: Booking, user: CustomUser) -> None:
     """Cancel an active booking and hide it, in one write."""
     check_can_cancel(booking, user)
-    if booking.status in Booking.ACTIVE_STATUSES:
+    cancels = booking.status in Booking.ACTIVE_STATUSES
+    if cancels:
         booking.status = Booking.Status.CANCELLED
     booking.deleted_at = timezone.now()
-    save_with_locks(booking)
+    with transaction.atomic():
+        save_with_locks(booking)
+        if cancels:
+            queue_notice(booking, "cancelled")
 
 
 def change_status(
@@ -88,7 +135,10 @@ def change_status(
             get_translation_field_name("rejection_reason", language),
             text,
         )
-    save_with_locks(booking)
+    with transaction.atomic():
+        save_with_locks(booking)
+        if new_status != Booking.Status.COMPLETED:
+            queue_notice(booking, str(new_status))
     return booking
 
 

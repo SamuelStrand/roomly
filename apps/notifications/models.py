@@ -1,6 +1,12 @@
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
-from django.db.models import PROTECT, BooleanField, ForeignKey, TextField
+from django.db.models import (
+    PROTECT,
+    BooleanField,
+    CharField,
+    ForeignKey,
+    TextField,
+)
 
 from apps.abstracts.models import AbstractBaseModel
 
@@ -19,6 +25,15 @@ class Notification(AbstractBaseModel):
         on_delete=PROTECT,
         related_name="notifications",
         verbose_name="Booking"
+    )
+
+    # Set by system notices so one event cannot create two rows.
+    event_key = CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False,
     )
 
     message = TextField(

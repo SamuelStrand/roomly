@@ -8,6 +8,7 @@ from unfold.admin import ModelAdmin
 
 from apps.bookings.forms import BookingAdminForm
 from apps.bookings.models import Booking
+from apps.bookings.services import queue_notice
 
 
 @register(Booking)
@@ -101,6 +102,14 @@ class BookingAdmin(ModelAdmin):
             obj.reviewed_by = request.user
             obj.reviewed_at = django_timezone.now()
         super().save_model(request, obj, form, change)
+        # Admin's transaction is still open, so these publish after commit.
+        if not change:
+            queue_notice(obj, "submitted")
+        elif (
+            "status" in form.changed_data
+            and obj.status != Booking.Status.COMPLETED
+        ):
+            queue_notice(obj, obj.status)
 
     def has_delete_permission(
         self,
