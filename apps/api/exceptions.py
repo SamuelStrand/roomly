@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import APIException, ErrorDetail, ValidationError
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
-from rest_framework.status import HTTP_409_CONFLICT
+from rest_framework.status import HTTP_409_CONFLICT, HTTP_503_SERVICE_UNAVAILABLE
 from rest_framework.views import exception_handler as drf_exception_handler
 
 SQLITE_UNIQUE = {
@@ -41,6 +41,14 @@ class Conflict(APIException):
     status_code = HTTP_409_CONFLICT
     default_detail = gettext_lazy("This operation conflicts with existing data.")
     default_code = "conflict"
+
+
+class ServiceUnavailable(APIException):
+    """Return an HTTP 503 error."""
+
+    status_code = HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = gettext_lazy("Service temporarily unavailable.")
+    default_code = "service_unavailable"
 
 
 def constraint_code(exc: IntegrityError) -> str | None:

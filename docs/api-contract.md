@@ -51,6 +51,19 @@ fields for each error. Field errors use lists. General validation errors use
 Error codes stay the same across languages. Messages can be translated.
 Django logs unexpected errors.
 
+## Rate limiting
+
+`rate_limit(scope, limit, per, bucket)` from `apps/api/rate_limit.py`.
+
+- `scope`: `ip`, `user` (login required), `user_or_ip`.
+- `per`: `second` or `minute`. `bucket` names a separate counter.
+- Put it on the view method, below `@action`, so DRF authentication runs first.
+- Over the quota: 429 with `Retry-After`. Redis failure: 503.
+- `X-Forwarded-For` is read only from `ROOMLY_RATE_TRUSTED_PROXIES`.
+
+Integrations (owner, card): login — TBD; CSRF — TBD; booking-create — TBD;
+digest — TBD.
+
 ## Middleware ordering
 
 1. SessionMiddleware
