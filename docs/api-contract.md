@@ -61,8 +61,8 @@ Django logs unexpected errors.
 - Over the quota: 429 with `Retry-After`. Redis failure: 503.
 - `X-Forwarded-For` is read only from `ROOMLY_RATE_TRUSTED_PROXIES`.
 
-Integrations (owner, card): login — TBD; CSRF — TBD; booking-create — TBD;
-digest — TBD.
+Integrations (owner, card): login — Emil, USR-02; CSRF — Emil, USR-02;
+booking-create — Kuanysh, BKG-02; digest — Yerassyl, NTF-05.
 
 ## Middleware ordering
 

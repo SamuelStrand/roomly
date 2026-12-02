@@ -18,7 +18,7 @@ def make_view(scope: str, per: str = "minute"):
 
         @rate_limit(scope=scope, limit=1, per=per, bucket=uuid.uuid4().hex)
         def get(self, request):
-            return Response
+            return Response()
 
     return Probe.as_view()
 

@@ -91,7 +91,7 @@ def rate_limit(scope: str, limit: int, per: str, bucket: str):
         raise ImproperlyConfigured("bucket must be non-empty and contain no ':'.")
 
 
-    def decarator(view):
+    def decorator(view):
         @wraps(view)
         def wrapper(self, request, *args, **kwargs):
             key = f"{settings.RATE_KEY_PREFIX}:{bucket}:{per}:{scope}:{identity(request, scope)}"
@@ -109,4 +109,4 @@ def rate_limit(scope: str, limit: int, per: str, bucket: str):
 
         return wrapper
 
-    return decarator
+    return decorator
