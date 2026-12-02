@@ -90,3 +90,31 @@ Run tests:
 ```bash
 python manage.py test apps.api
 ```
+
+## Bookings
+
+`/api/v1/bookings/` and `/api/v1/bookings/{id}/`: GET, POST, PATCH, DELETE.
+
+- A signed-in account sees and changes its own bookings. Staff with
+  `view_booking` see all of them; staff with `change_booking` also manage them.
+  Someone else's booking returns 404. A visible booking you may not change
+  returns 403.
+- The server sets `user`, `status` (`pending`), `reviewed_by` and `reviewed_at`.
+- Only a pending booking can be edited (`details_locked` otherwise).
+- DELETE archives the booking and cancels it if it is pending or approved.
+  After the start only a manager may do that (`cancel_after_start`, 403).
+  Archived bookings are hidden from the API and kept in the database.
+- Rule errors return 400 with a stable code: `time_order`, `start_in_past`,
+  `multi_day`, `closed_hours`, `blocked`, `overlap`, `inactive_space`,
+  `inactive_user`, `details_locked`, `stale`.
+
+```http
+POST /api/v1/bookings/
+{"space": 1,
+ "purpose_translations": {"en": "Study", "ru": "Учёба", "kk": "Оқу"},
+ "start_time": "2026-12-10T10:00:00+05:00",
+ "end_time": "2026-12-10T11:00:00+05:00"}
+
+201 {"id": 5, "user": 2, "space": 1, "purpose": "Study", "status": "pending",
+     "rejection_reason": "", "reviewed_by": null, "reviewed_at": null, ...}
+```

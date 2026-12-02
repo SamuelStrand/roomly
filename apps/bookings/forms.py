@@ -1,10 +1,13 @@
 from typing import Any
 
+from apps.abstracts.translations import TranslatedFieldsFormMixin
 from apps.bookings.models import Booking
 from apps.spaces.locking import SpaceLockForm
 
 
-class BookingAdminForm(SpaceLockForm):
+class BookingAdminForm(TranslatedFieldsFormMixin, SpaceLockForm):
+
+    translated_fields = ("purpose", "rejection_reason")
 
     class Meta:
         model = Booking
