@@ -1,8 +1,11 @@
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 
 from apps.notifications.models import Notification
 from apps.abstracts.translations import TRANSLATION_REQUIRED_MESSAGE
 
+@transaction.atomic
 def record_notification(notification: Notification):
     """Persist pending notice and reuse an already recorded booking event."""
 
@@ -35,13 +38,15 @@ def record_notification(notification: Notification):
             },
         )
 
-    if result.booking_id != booking.pk:
-        raise ValidationError({
-            "event_ket": ValidationError(
-                _("This event key belongs to another bookign."), 
-                code="event_mismatch"
-            )            
-        })
+        if result.booking_id != booking.pk:
+            raise ValidationError({
+                "event_ket": ValidationError(
+                    _("This event key belongs to another bookign."), 
+                    code="event_mismatch"
+                )            
+            })
+        
+        return result
 
     notification.event_key = None
     notification.delivery_state = Notification.DeliveryState.PENDING 

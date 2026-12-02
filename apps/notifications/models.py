@@ -22,7 +22,7 @@ class Notification(AbstractBaseModel):
     class DeliveryState(TextChoices):
         NOT_REQUESTED = "not_requested", "Not requested"
         PENDING = "pending", "Pending"
-        SENDIND = "sending", "Sending"
+        SENDING = "sending", "Sending"
         SENT = "sent", "Sent"
         FAILED = "failed", "Failed"
 
@@ -88,8 +88,8 @@ class Notification(AbstractBaseModel):
         null=True,
     )
 
-    claimed_untill = DateTimeField(
-        verbose_name="Claimed untill",
+    claimed_until = DateTimeField(
+        verbose_name="Claimed until",
         blank=True,
         null=True,
     )

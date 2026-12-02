@@ -34,7 +34,7 @@ class NotificationAdmin(ModelAdmin):
         "booking",
         "short_message",
         "is_read",
-        "delivery_state"
+        "delivery_state",
         "created_at",
     )
     list_display_links = ("id",)
@@ -53,7 +53,7 @@ class NotificationAdmin(ModelAdmin):
         "delivery_state",
         "attempt_count",
         "next_attempt_at",
-        "claimed_untill",
+        "claimed_until",
         "sent_at"
     )
     actions = ("mark_as_read",)
@@ -81,6 +81,21 @@ class NotificationAdmin(ModelAdmin):
                     "is_read",
                 ), 
             },
+        ),
+
+        (
+            "Delivery",
+            {
+                "classes": ("tab",),
+                "fields": (
+                    "event_key",
+                    "delivery_state",
+                    "attempt_count",
+                    "next_attempt_at",
+                    "claimed_until",
+                    "sent_at"
+                )
+            }
         ),
         
         (
@@ -143,7 +158,7 @@ class NotificationAdmin(ModelAdmin):
         return fields
 
     def save_model(self, request, obj, form, change) -> None:
-        """Use shared add path and update only edeble oagr."""
+        """Use shared add path and update only editable fields."""
         if change:
             obj.save(update_fields=("is_read", "updated_at"))
         else:
