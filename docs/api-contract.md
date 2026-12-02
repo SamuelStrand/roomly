@@ -118,3 +118,41 @@ POST /api/v1/bookings/
 201 {"id": 5, "user": 2, "space": 1, "purpose": "Study", "status": "pending",
      "rejection_reason": "", "reviewed_by": null, "reviewed_at": null, ...}
 ```
+
+### Actions
+
+`POST /api/v1/bookings/{id}/{action}/` returns the booking with status 200.
+
+| Action   | From              | Who                                      |
+| -------- | ----------------- | ---------------------------------------- |
+| approve  | pending           | staff with `change_booking`              |
+| reject   | pending           | staff with `change_booking`              |
+| cancel   | pending, approved | owner before the start; manager any time |
+| complete | approved, ended   | staff with `change_booking`              |
+
+`reject` needs the reason in three languages:
+
+```json
+{"rejection_reason_translations": {"en": "Busy", "ru": "Занято", "kk": "Бос емес"}}
+```
+
+Wrong actor: 403 (404 if the booking is not visible). Wrong current status:
+400 `forbidden_transition`. Early `complete`: 400 `not_ended`. The stored
+booking does not change on an error.
+
+### Availability
+
+`GET /api/v1/bookings/availability/?space=1&start=2026-12-10T10:00:00%2B05:00&end=2026-12-10T11:00:00%2B05:00`
+
+```json
+{"available": false, "reasons": ["overlap"]}
+```
+
+Invalid parameters return 400. The answer is a preview: creating a booking
+checks again under the room lock. No other applicant's data is returned.
+
+### Create quota
+
+`POST /api/v1/bookings/` allows 10 requests per minute per account. Over the
+limit: 429 `throttled` with `Retry-After`; wait that many seconds before
+retrying. Reading is not limited.
