@@ -23,3 +23,7 @@ if config("ROOMLY_USE_POSTGRES", default=False, cast=bool):
         "HOST": config("ROOMLY_POSTGRES_HOST"),
         "PORT": config("ROOMLY_POSTGRES_PORT"),
     }
+    
+
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "roomly@example.test"
