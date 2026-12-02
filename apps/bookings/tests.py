@@ -222,8 +222,7 @@ class AdminWriteTest(RoomFixture, TestCase):
         self.assertEqual(self.post_block().status_code, 403)
 
 
-@skipUnless(connection.vendor == "postgresql", "SQLite ignores row locks")
-class ConcurrentWriteTest(RoomFixture, TransactionTestCase):
+class ThreadMixin:
 
     def in_thread(self, work: Callable[[], None], errors: list) -> Thread:
         def run() -> None:
@@ -237,6 +236,10 @@ class ConcurrentWriteTest(RoomFixture, TransactionTestCase):
         thread = Thread(target=run, daemon=True)
         thread.start()
         return thread
+
+
+@skipUnless(connection.vendor == "postgresql", "SQLite ignores row locks")
+class ConcurrentWriteTest(ThreadMixin, RoomFixture, TransactionTestCase):
 
     def race(self, first: object, second: Callable[[], None]) -> list:
         """Run second while first is saved but not yet committed."""
