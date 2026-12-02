@@ -1,11 +1,10 @@
 from typing import Any
 
-from django.forms import ModelForm
-
 from apps.bookings.models import Booking
+from apps.spaces.locking import SpaceLockForm
 
 
-class BookingAdminForm(ModelForm):
+class BookingAdminForm(SpaceLockForm):
 
     class Meta:
         model = Booking

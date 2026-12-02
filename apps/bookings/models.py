@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import transaction
 from django.db.models import (
     PROTECT,
     SET_NULL,
@@ -123,10 +122,7 @@ class Booking(AbstractBaseModel):
         now = django_timezone.now()
         saved = None
         if not self._state.adding:
-            rows = type(self).objects.filter(pk=self.pk)
-            if transaction.get_connection().in_atomic_block:
-                rows = rows.select_for_update()
-            saved = rows.first()
+            saved = type(self).objects.filter(pk=self.pk).first()
         is_new = saved is None
 
         if self.purpose and not self.purpose.strip():
@@ -216,16 +212,11 @@ class Booking(AbstractBaseModel):
         if (
             (is_new or rescheduled or room_changed or approving)
             and self.space_id
-            and not self.space.is_active
+            and not Space.objects.filter(pk=self.space_id, is_active=True).exists()
         ):
             fail("The room is not active.", "inactive_space")
 
         if self.status in self.ACTIVE_STATUSES and has_interval and self.space_id:
-            if transaction.get_connection().in_atomic_block:
-                Space.objects.select_for_update().filter(
-                    pk=self.space_id,
-                ).first()
-
             overlaps = (
                 type(self)
                 .objects.filter(

@@ -8,6 +8,7 @@ from django.http import HttpRequest
 from unfold.admin import ModelAdmin, TabularInline
 
 from apps.schedules.models import BlockedPeriod, OpeningHours
+from apps.spaces.locking import SpaceLockForm
 
 
 class OpeningHoursInlineForm(forms.ModelForm):
@@ -47,6 +48,7 @@ class OpeningHoursInline(TabularInline):
 class OpeningHoursAdmin(ModelAdmin):
     """Configure the admin interface for opening hours."""
 
+    form = SpaceLockForm
     list_display = ("space", "weekday", "opens_at", "closes_at")
     list_filter = ("space", "weekday")
     search_fields = ("space__name",)
@@ -125,6 +127,7 @@ class OpeningHoursAdmin(ModelAdmin):
 class BlockedPeriodAdmin(ModelAdmin):
     """Configure the admin interface for blocked periods."""
 
+    form = SpaceLockForm
     list_display = ("space", "start_time", "end_time", "reason")
     list_filter = ("space",)
     search_fields = ("space__name", "reason")
