@@ -9,9 +9,10 @@ case "${1:-}" in
         exec "$celery_bin" -A settings:celery_app worker --loglevel=INFO --concurrency=2
         ;;
     beat)
-        exec flock -n -F -E 73 "$PWD/.venv/roomly-beat.lock" \
+        beat_state="${ROOMLY_BEAT_STATE:-$PWD/celerybeat-schedule}"
+        exec flock -n -F -E 73 "${ROOMLY_BEAT_LOCK:-${beat_state}.lock}" \
             "$celery_bin" -A settings:celery_app beat --loglevel=INFO \
-            --schedule "${ROOMLY_BEAT_STATE:-$PWD/celerybeat-schedule}"
+            --schedule "$beat_state"
         ;;
     *)
         echo "Usage: bash scripts/celery-dev.sh {worker|beat}" >&2

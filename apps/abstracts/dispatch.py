@@ -1,19 +1,21 @@
 import logging
 
 from django.db import transaction
-from kombu.exceptions import OperationalError
 
 logger = logging.getLogger(__name__)
 
 
 def enqueue_on_commit(task, *, event_id: str, args=(), using=None) -> None:
-    """Publish JSON scalar arguments after the given database commits."""
+    """Publish args after commit. Pass the event key in args if the task needs it.
+
+    The event_id is used for logging.
+    """
     task_args = tuple(args)
 
     def publish() -> None:
         try:
             result = task.delay(*task_args)
-        except OperationalError as exc:
+        except Exception as exc:
             logger.error(
                 "event=task_enqueue_failed task=%s event_id=%s error_type=%s",
                 task.name, event_id, type(exc).__name__,
@@ -24,4 +26,4 @@ def enqueue_on_commit(task, *, event_id: str, args=(), using=None) -> None:
                 task.name, event_id, result.id,
             )
 
-    transaction.on_commit(publish, using=using)
+    transaction.on_commit(publish, using=using, robust=True)
