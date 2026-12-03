@@ -1,11 +1,134 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Roomly\n"
+"Report-Msgid-Bugs-To: \n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: apps/spaces/admin.py
+msgid "Dates"
+msgstr "Даты"
+
+#: apps/spaces/admin.py
+msgid "Location"
+msgstr "Расположение"
+
+#: apps/spaces/admin.py
+msgid "Room"
+msgstr "Комната"
+
+#: apps/spaces/admin.py apps/spaces/exports.py apps/spaces/models.py
+msgid "Equipment"
+msgstr "Оборудование"
+
+#: apps/spaces/apps.py apps/spaces/models.py
+msgid "Spaces"
+msgstr "Помещения"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Building"
+msgstr "Корпус"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Number"
+msgstr "Номер"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Name"
+msgstr "Название"
+
+#: apps/spaces/exports.py
+msgid "Type"
+msgstr "Тип"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Floor"
+msgstr "Этаж"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Capacity"
+msgstr "Вместимость"
+
+#: apps/spaces/exports.py
+msgid "Active"
+msgstr "Активна"
+
+#: apps/spaces/exports.py
+msgid "Yes"
+msgstr "Да"
+
+#: apps/spaces/exports.py
+msgid "No"
+msgstr "Нет"
+
+#: apps/spaces/locking.py
 msgid "The record was changed by someone else. Reload it and retry."
 msgstr "Запись изменил кто-то другой. Обновите страницу и повторите."
+
+#: apps/spaces/models.py
+msgid "Name (Russian)"
+msgstr "Название (русский)"
+
+#: apps/spaces/models.py
+msgid "Name (Kazakh)"
+msgstr "Название (казахский)"
+
+#: apps/spaces/models.py
+msgid "Buildings"
+msgstr "Корпуса"
+
+#: apps/spaces/models.py
+msgid "Space type"
+msgstr "Тип помещения"
+
+#: apps/spaces/models.py
+msgid "Space types"
+msgstr "Типы помещений"
+
+#: apps/spaces/models.py
+msgid "Is active"
+msgstr "Активна"
+
+#: apps/spaces/models.py
+msgid "Space"
+msgstr "Помещение"
+
+#: apps/spaces/models.py
+msgid "Capacity must be greater than 0"
+msgstr "Вместимость должна быть больше 0"
+
+#: apps/spaces/models.py
+msgid "This building already has a room with this number"
+msgstr "В этом корпусе уже есть комната с таким номером"
+
+#: apps/spaces/models.py
+msgid "Space equipment"
+msgstr "Оборудование помещения"
+
+#: apps/spaces/models.py
+msgid "This equipment is already linked to the room"
+msgstr "Это оборудование уже привязано к комнате"
+
+#: apps/spaces/permissions.py
+msgid "You do not have permission to change the catalog"
+msgstr "У вас нет прав на изменение каталога"
+
+#: apps/spaces/permissions.py
+msgid "You do not have permission to export rooms."
+msgstr "У вас нет прав на выгрузку комнат."
+
+#: apps/spaces/views.py
+msgid "The export is not ready yet."
+msgstr "Выгрузка ещё не готова."
+
+#: apps/spaces/views.py
+msgid "The export failed."
+msgstr "Выгрузка завершилась ошибкой."
+
+#: apps/spaces/views.py
+msgid "Export not found or expired."
+msgstr "Выгрузка не найдена или устарела."

@@ -1,11 +1,133 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Roomly\n"
+"Report-Msgid-Bugs-To: \n"
 "Language: kk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n!=1);\n"
 
+#: apps/spaces/admin.py
+msgid "Dates"
+msgstr "Күндер"
+
+#: apps/spaces/admin.py
+msgid "Location"
+msgstr "Орналасуы"
+
+#: apps/spaces/admin.py
+msgid "Room"
+msgstr "Бөлме"
+
+#: apps/spaces/admin.py apps/spaces/exports.py apps/spaces/models.py
+msgid "Equipment"
+msgstr "Жабдық"
+
+#: apps/spaces/apps.py apps/spaces/models.py
+msgid "Spaces"
+msgstr "Бөлмелер"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Building"
+msgstr "Ғимарат"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Number"
+msgstr "Нөмір"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Name"
+msgstr "Атауы"
+
+#: apps/spaces/exports.py
+msgid "Type"
+msgstr "Түрі"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Floor"
+msgstr "Қабат"
+
+#: apps/spaces/exports.py apps/spaces/models.py
+msgid "Capacity"
+msgstr "Сыйымдылығы"
+
+#: apps/spaces/exports.py
+msgid "Active"
+msgstr "Белсенді"
+
+#: apps/spaces/exports.py
+msgid "Yes"
+msgstr "Иә"
+
+#: apps/spaces/exports.py
+msgid "No"
+msgstr "Жоқ"
+
+#: apps/spaces/locking.py
 msgid "The record was changed by someone else. Reload it and retry."
-msgstr "Жазбаны басқа біреу өзгерткен. Бетті жаңартып, қайталаңыз."
+msgstr "Жазбаны басқа біреу өзгертті. Бетті жаңартып, қайталаңыз."
+
+#: apps/spaces/models.py
+msgid "Name (Russian)"
+msgstr "Атауы (орысша)"
+
+#: apps/spaces/models.py
+msgid "Name (Kazakh)"
+msgstr "Атауы (қазақша)"
+
+#: apps/spaces/models.py
+msgid "Buildings"
+msgstr "Ғимараттар"
+
+#: apps/spaces/models.py
+msgid "Space type"
+msgstr "Бөлме түрі"
+
+#: apps/spaces/models.py
+msgid "Space types"
+msgstr "Бөлме түрлері"
+
+#: apps/spaces/models.py
+msgid "Is active"
+msgstr "Белсенді"
+
+#: apps/spaces/models.py
+msgid "Space"
+msgstr "Бөлме"
+
+#: apps/spaces/models.py
+msgid "Capacity must be greater than 0"
+msgstr "Сыйымдылық 0-ден көп болуы керек"
+
+#: apps/spaces/models.py
+msgid "This building already has a room with this number"
+msgstr "Бұл ғимаратта осындай нөмірлі бөлме бар"
+
+#: apps/spaces/models.py
+msgid "Space equipment"
+msgstr "Бөлме жабдығы"
+
+#: apps/spaces/models.py
+msgid "This equipment is already linked to the room"
+msgstr "Бұл жабдық бөлмеге қосылған"
+
+#: apps/spaces/permissions.py
+msgid "You do not have permission to change the catalog"
+msgstr "Каталогты өзгертуге құқығыңыз жоқ"
+
+#: apps/spaces/permissions.py
+msgid "You do not have permission to export rooms."
+msgstr "Бөлмелерді экспорттауға құқығыңыз жоқ."
+
+#: apps/spaces/views.py
+msgid "The export is not ready yet."
+msgstr "Экспорт әлі дайын емес."
+
+#: apps/spaces/views.py
+msgid "The export failed."
+msgstr "Экспорт сәтсіз аяқталды."
+
+#: apps/spaces/views.py
+msgid "Export not found or expired."
+msgstr "Экспорт табылмады немесе мерзімі өтті."
