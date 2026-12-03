@@ -73,6 +73,8 @@ class RoomFixture:
                 "user": self.user.pk,
                 "space": self.room.pk,
                 "purpose": "Study",
+                "purpose_ru": "Учёба",
+                "purpose_kk": "Оқу",
                 **self.split("start_time", 10),
                 **self.split("end_time", 11),
             },

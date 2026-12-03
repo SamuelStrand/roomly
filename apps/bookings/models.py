@@ -59,6 +59,16 @@ class Booking(AbstractBaseModel):
         verbose_name="Purpose",
         max_length=PURPOSE_MAX_LENGTH,
     )
+    purpose_ru = CharField(
+        verbose_name="Purpose (Russian)",
+        max_length=PURPOSE_MAX_LENGTH,
+        blank=True,
+    )
+    purpose_kk = CharField(
+        verbose_name="Purpose (Kazakh)",
+        max_length=PURPOSE_MAX_LENGTH,
+        blank=True,
+    )
     start_time = DateTimeField(
         verbose_name="Start time",
     )
@@ -73,6 +83,14 @@ class Booking(AbstractBaseModel):
     )
     rejection_reason = TextField(
         verbose_name="Rejection reason",
+        blank=True,
+    )
+    rejection_reason_ru = TextField(
+        verbose_name="Rejection reason (Russian)",
+        blank=True,
+    )
+    rejection_reason_kk = TextField(
+        verbose_name="Rejection reason (Kazakh)",
         blank=True,
     )
     reviewed_by = ForeignKey(
@@ -143,11 +161,15 @@ class Booking(AbstractBaseModel):
             details_changed = (
                 self.space_id,
                 self.purpose,
+                self.purpose_ru,
+                self.purpose_kk,
                 self.start_time,
                 self.end_time,
             ) != (
                 saved.space_id,
                 saved.purpose,
+                saved.purpose_ru,
+                saved.purpose_kk,
                 saved.start_time,
                 saved.end_time,
             )
