@@ -1,0 +1,70 @@
+NTF-06 acceptance — 2026-12-03 (Almaty time)
+Local SQLite, Redis, Celery worker and Beat, and a local SMTP inbox.
+API and Admin checks used Django's HTTP test client with saved user languages.
+
+API and Admin output
+en notification=2 message=We received your booking request.
+en notification=1 message=Your booking request for N06 Room on 10.12.2026 10:00-11:00 (Study) has been received.
+en Admin=Recipient email / Sent / Unread; PATCH 400 {'code': 'immutable', 'message': 'Only the read state can be changed.'}
+ru notification=2 message=Мы получили вашу заявку на бронирование.
+ru notification=1 message=Ваша заявка на N06 Room, 10.12.2026 10:00-11:00 (Учёба), получена.
+ru Admin=Эл. почта получателя / Отправлено / Не прочитано; PATCH 400 {'code': 'immutable', 'message': 'Можно изменить только отметку о прочтении.'}
+kk notification=2 message=Брондау туралы өтінішіңізді алдық.
+kk notification=1 message=N06 Room бөлмесіне 10.12.2026 10:00-11:00 уақытына (Оқу) өтінішіңіз қабылданды.
+kk Admin=Алушының электрондық поштасы / Жіберілді / Оқылмады; PATCH 400 {'code': 'immutable', 'message': 'Тек оқылу күйін өзгертуге болады.'}
+Digest requests 202 / 202 / 429 Retry-After=60
+Staff create requires permission; staff/other cannot access recipient rows; recipient PATCH 200 + DELETE 204 + archived GET 404; unread count 2 -> 0; empty digest b8cc50f7-3d06-4ad4-80e6-264d1fa21e2c
+en Pending / Pending
+en legacy English fallback; POST 400 {'code': 'invalid_recipient', 'message': 'Recipient should match booking creator'}; Admin action: Marked 2 notifications as read.
+ru Ожидает отправки / Ожидает рассмотрения
+ru legacy English fallback; POST 400 {'code': 'invalid_recipient', 'message': 'Получатель должен совпадать с автором заявки.'}; Admin action: 2 уведомления отмечены как прочитанные.
+kk Жіберуді күтуде / Қарауды күтуде
+kk legacy English fallback; POST 400 {'code': 'invalid_recipient', 'message': 'Алушы брондауды жасаған адам болуы керек.'}; Admin action: 2 хабарландыру оқылды деп белгіленді.
+
+Queue and worker output
+Booking 1 generated notification=1 event_key=booking-submitted:1 sent_at=2026-12-03T10:31:43.648287+00:00
+event=task_enqueued task=apps.notifications.tasks.deliver_notification_email event_id=notification:2 task_id=0c9ec753-613d-4fae-81a1-7fedf84ec1fc
+en digest 202 request_id=61cba857-932e-46f3-a6c3-2dd66fbaeb95
+ru digest 202 request_id=f5da7f44-501e-42b7-917a-c800b60bd11f
+kk digest 202 request_id=cddd4cae-7fa6-4b4d-b2d5-293c9cb149d0
+event=task_enqueued task=apps.notifications.tasks.deliver_notification_email event_id=notification:6 task_id=8b8ca589-8b50-4409-8b55-0c6fd7f1e45d
+event=task_enqueued task=apps.notifications.tasks.deliver_notification_email event_id=notification:7 task_id=987f4234-afc5-4d07-b3b6-42e316efd148
+event=task_enqueued task=apps.notifications.tasks.deliver_notification_email event_id=booking-submitted:1 task_id=54edbe82-a740-4967-ba01-676ca37c2e3e
+[2026-12-03 15:31:43,649: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[54edbe82-a740-4967-ba01-676ca37c2e3e] succeeded in 0.03445479192305356s: 'sent'
+[2026-12-03 15:31:43,797: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[0c9ec753-613d-4fae-81a1-7fedf84ec1fc] succeeded in 0.016538625000976026s: 'sent'
+[2026-12-03 15:31:44,071: INFO/MainProcess] event=digest_sent request_id=61cba857-932e-46f3-a6c3-2dd66fbaeb95 count=1
+[2026-12-03 15:31:44,295: INFO/MainProcess] event=digest_sent request_id=f5da7f44-501e-42b7-917a-c800b60bd11f count=1
+[2026-12-03 15:31:44,524: INFO/MainProcess] event=digest_sent request_id=cddd4cae-7fa6-4b4d-b2d5-293c9cb149d0 count=1
+[2026-12-03 15:31:44,693: INFO/MainProcess] event=digest_sent request_id=0c54c83f-f6ee-4f1e-9e7b-5c2b652cea80 count=1
+[2026-12-03 15:31:44,713: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[8b8ca589-8b50-4409-8b55-0c6fd7f1e45d] succeeded in 0.015502499998547137s: 'sent'
+[2026-12-03 15:31:44,909: INFO/MainProcess] event=digest_empty request_id=b8cc50f7-3d06-4ad4-80e6-264d1fa21e2c
+[2026-12-03 15:31:45,104: WARNING/MainProcess] event=notification_email_failed notification_id=7 attempt=1 error_type=SMTPDataError
+[2026-12-03 15:31:45,104: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[987f4234-afc5-4d07-b3b6-42e316efd148] succeeded in 0.025255082990042865s: 'retryable'
+
+Subject and body accepted by local SMTP
+SMTP 250 to=recipient@example.test | Roomly booking notice | You have a new booking notification. | Your booking request for N06 Room on 10.12.2026 10:00-11:00 (Study) has been received.
+SMTP 250 to=recipient@example.test |  Roomly — уведомление о бронировании | У вас новое уведомление о бронировании. | Мы получили вашу заявку на бронирование.
+SMTP 250 to=digest-en@example.test | Roomly unread notifications | Your latest unread booking notifications: | We received your booking request.
+SMTP 250 to=digest-ru@example.test |  Roomly — непрочитанные уведомления | Ваши последние непрочитанные уведомления о бронированиях: | Мы получили вашу заявку на бронирование.
+SMTP 250 to=digest-kk@example.test |  Roomly — оқылмаған хабарландырулар | Брондау туралы соңғы оқылмаған хабарландыруларыңыз: | Брондау туралы өтінішіңізді алдық.
+SMTP 250 to=recipient@example.test |  Roomly — брондау туралы хабарландыру | Сізде брондау туралы жаңа хабарландыру бар. | Брондау туралы өтінішіңізді алдық.
+
+Failures before the scheduled retry
+SMTP 451 to=recipient@example.test | Roomly booking notice | You have a new booking notification. |  | Check the room number.
+Temporary SMTP failure notification=7 state=failed attempt_count=1 next_attempt_at=2026-12-03T10:36:45.103147+00:00
+Moved created_at and next_attempt_at back in the local DB for the normal Beat run.
+event=task_enqueue_failed task=apps.notifications.tasks.deliver_notification_email event_id=notification:9 error_type=OperationalError
+Broker outage POST 201 notification=9 state=pending attempt_count=0
+Moved created_at back in the local DB so this notice is due for Beat.
+
+Scheduled recovery
+[2026-12-03 15:35:00,012: INFO/MainProcess] Scheduler: Sending due task retry-pending-deliveries (apps.notifications.tasks.retry_pending_deliveries)
+[2026-12-03 15:35:00,047: INFO/MainProcess] event=notification_retry_sweep counts={'selected': 2, 'queued': 2, 'skipped': 0}
+[2026-12-03 15:35:00,056: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[4a168862-4453-4b82-9c94-6509b4a7a551] received
+[2026-12-03 15:35:00,094: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[4a168862-4453-4b82-9c94-6509b4a7a551] succeeded in 0.037742666085250676s: 'sent'
+[2026-12-03 15:35:00,106: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[5f1ae8a4-4ba5-496f-826d-8c0a85067f3f] received
+[2026-12-03 15:35:00,121: INFO/MainProcess] Task apps.notifications.tasks.deliver_notification_email[5f1ae8a4-4ba5-496f-826d-8c0a85067f3f] succeeded in 0.014544166973792017s: 'sent'
+SMTP 250 to=recipient@example.test | Roomly booking notice | You have a new booking notification. |  | Check the room number.
+SMTP 250 to=recipient@example.test | Roomly booking notice | You have a new booking notification. |  | The room is ready.
+Recovered notification=7 state=sent attempt_count=2 sent_at=2026-12-03T10:35:00.093415+00:00
+Recovered notification=9 state=sent attempt_count=1 sent_at=2026-12-03T10:35:00.119811+00:00

@@ -14,6 +14,7 @@ from django.db.models import (
 )
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from apps.abstracts.models import AbstractBaseModel
 
@@ -23,7 +24,7 @@ class Notification(AbstractBaseModel):
 
     class DeliveryState(TextChoices):
         NOT_REQUESTED = "not_requested", _("Not requested")
-        PENDING = "pending", _("Pending")
+        PENDING = "pending", pgettext_lazy("notification delivery", "Pending")
         SENDING = "sending", _("Sending")
         SENT = "sent", _("Sent")
         FAILED = "failed", _("Failed")

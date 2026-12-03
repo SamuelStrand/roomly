@@ -65,6 +65,7 @@ msgstr "Уведомления"
 msgid "Only the read state can be changed."
 msgstr "Можно изменить только отметку о прочтении."
 
+msgctxt "notification delivery"
 msgid "Pending"
 msgstr "Ожидает отправки"
 

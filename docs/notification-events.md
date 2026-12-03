@@ -61,3 +61,5 @@ booking ID and the user ID of its applicant.
 - Delivery fields are for staff Admin. Inbox responses have the localized
   `message` and `is_read`. PATCH can change `is_read`. DELETE archives the
   notice and hides it from the inbox and digest.
+
+See [local acceptance output](ntf-06-evidence.txt) for the language and worker checks.
