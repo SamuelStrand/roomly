@@ -180,9 +180,12 @@ class NoticeTaskTest(NoticeFixture, APITestCase):
         notice = Notification.objects.get()
         self.assertEqual(notice.event_key, args[1])
         self.assertEqual(notice.recipient, self.owner)
+        self.assertEqual(notice.delivery_state, Notification.DeliveryState.PENDING)
         self.assertIn(PURPOSE["en"], notice.message)
+        self.assertIn(PURPOSE["ru"], notice.message_ru)
+        self.assertIn(PURPOSE["kk"], notice.message_kk)
 
-    def test_rejection_uses_recipient_language(self) -> None:
+    def test_rejection_reason_reaches_inbox_in_recipient_language(self) -> None:
         self.owner.preferred_language = "kk"
         self.owner.save()
         booking = self.stored(10)
@@ -191,7 +194,21 @@ class NoticeTaskTest(NoticeFixture, APITestCase):
         args = self.args_of(lambda: self.act(booking, "reject", data=data))
         create_booking_decision_notice(*args)
 
-        self.assertIn(REASON["kk"], Notification.objects.get().message)
+        notice = Notification.objects.get()
+        self.assertIn(REASON["en"], notice.message)
+        self.assertIn(REASON["ru"], notice.message_ru)
+        self.client.force_login(self.owner)
+        inbox = self.client.get("/api/v1/notifications/").json()["results"]
+        self.assertEqual([row["message"] for row in inbox], [notice.message_kk])
+        self.assertIn(REASON["kk"], notice.message_kk)
+
+    def test_cancel_by_delete_records_notice(self) -> None:
+        booking = self.stored(10)
+
+        args = self.args_of(lambda: self.client.delete(detail_url(booking)))
+        create_booking_decision_notice(*args)
+
+        self.assertEqual(Notification.objects.get().booking_id, booking.pk)
 
     def test_snapshot_survives_later_change(self) -> None:
         booking = self.stored(10)

@@ -255,7 +255,8 @@ changed meanwhile and is checked again on the next run. Running it twice is safe
 
 Submitting, approving, rejecting and cancelling a booking (API or Admin, also
 cancellation through DELETE) queues a notice after commit. The task writes one
-`Notification` in the applicant's preferred language. Event keys:
+`Notification` through `record_notification()` with the text in English, Russian
+and Kazakh. Event keys:
 `booking-submitted:<id>`, `booking-approved:<id>`, `booking-rejected:<id>`,
 `booking-cancelled:<id>`. `Notification.event_key` is unique, so a repeated task
 adds nothing. Database errors are retried three times with backoff up to 30 s.
@@ -350,8 +351,8 @@ enter a message, and save. New notifications are unread. Existing message text
 and relations are read-only; staff with change permission can edit read status
 or use **Mark selected unread notification as read**.
 
-Notifications are created manually in Admin. Booking changes do not generate
-notifications or send email automatically.
+Notifications can be created manually in Admin. Booking changes also create
+them automatically, see [Booking notices](#booking-notices). No email is sent.
 
 ## Booking and schedule rules
 

@@ -7,9 +7,13 @@ from django.db import InterfaceError, OperationalError, transaction
 from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 
-from apps.abstracts.translations import get_language_code
+from apps.abstracts.translations import (
+    get_language_codes,
+    get_translation_field_name,
+)
 from apps.bookings.models import Booking
 from apps.notifications.models import Notification
+from apps.notifications.services import record_notification
 from apps.spaces.locking import lock_for_write
 
 logger = logging.getLogger(__name__)
@@ -42,32 +46,28 @@ NOTICE_TEMPLATES = {
 
 
 def _create_notice(booking_id: int, event_key: str, snapshot: dict) -> None:
-    """Describe the committed event in the applicant's language, once."""
-    booking = (
-        Booking.objects.select_related("user").filter(pk=booking_id).first()
-    )
+    """Describe the committed event in all three languages, once."""
+    booking = Booking.objects.filter(pk=booking_id).first()
     if booking is None:
         logger.warning("event=booking_notice_skipped event_id=%s", event_key)
         return
-    language = get_language_code(booking.user.preferred_language)
     start, end = (
         timezone.localtime(datetime.fromisoformat(snapshot[name]))
         for name in ("start", "end")
     )
-    with translation.override(language):
-        message = str(NOTICE_TEMPLATES[snapshot["status"]]) % {
-            "room": snapshot["room"],
-            "period": f"{start:%d.%m.%Y %H:%M}-{end:%H:%M}",
-            "purpose": snapshot["purpose"][language],
-            "reason": snapshot["rejection_reason"][language],
-        }
-    Notification.objects.get_or_create(
-        event_key=event_key,
-        defaults={
-            "recipient": booking.user,
-            "booking": booking,
-            "message": message,
-        },
+    messages = {}
+    for language in get_language_codes():
+        with translation.override(language):
+            messages[get_translation_field_name("message", language)] = str(
+                NOTICE_TEMPLATES[snapshot["status"]]
+            ) % {
+                "room": snapshot["room"],
+                "period": f"{start:%d.%m.%Y %H:%M}-{end:%H:%M}",
+                "purpose": snapshot["purpose"][language],
+                "reason": snapshot["rejection_reason"][language],
+            }
+    record_notification(
+        Notification(booking=booking, event_key=event_key, **messages)
     )
 
 
