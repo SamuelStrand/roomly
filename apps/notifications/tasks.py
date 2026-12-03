@@ -164,7 +164,7 @@ def retry_pending_deliveries() -> dict[str, int]:
         due_deliveries(now)
         .filter(created_at__lte=now - RETRY_GRACE)
         .order_by("created_at", "pk")
-        .values_list("pk", falt=True)[:RETRY_BATCH_SIZE]
+        .values_list("pk", flat=True)[:RETRY_BATCH_SIZE]
     )
 
     queued = 0
