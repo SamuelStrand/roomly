@@ -1,20 +1,32 @@
 from typing import Any
 
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from unfold.admin import ModelAdmin
 
+from apps.abstracts.translations import (
+    TranslatedFieldsFormMixin,
+    get_translated_value,
+)
 from apps.notifications.models import Notification
 
 Fieldsets = tuple[tuple[str, dict[str, Any]], ...]
+
+
+class NotificationAdminForm(TranslatedFieldsFormMixin, forms.ModelForm):
+    """Ask for all three texts when operators add a notice."""
+
+    translated_fields = ("message",)
 
 
 @admin.register(Notification)
 class NotificationAdmin(ModelAdmin):
     """Notification model admin configuration class."""
 
+    form = NotificationAdminForm
     list_display = (
         "id",
         "recipient_email",
@@ -25,7 +37,7 @@ class NotificationAdmin(ModelAdmin):
     )
     list_display_links = ("id",)
     list_filter = ("is_read", "recipient")
-    search_fields = ("message", "recipient__email")
+    search_fields = ("message", "message_ru", "message_kk", "recipient__email")
     autocomplete_fields = ("recipient", "booking")
     list_select_related = ("recipient", "booking")
     ordering = ("-created_at",)
@@ -47,6 +59,8 @@ class NotificationAdmin(ModelAdmin):
                     "recipient",
                     "booking",
                     "message",
+                    "message_ru",
+                    "message_kk",
                 ),
             },
         ),
@@ -83,6 +97,8 @@ class NotificationAdmin(ModelAdmin):
                     "recipient",
                     "booking",
                     "message",
+                    "message_ru",
+                    "message_kk",
                 ),
             },
         ),
@@ -113,6 +129,8 @@ class NotificationAdmin(ModelAdmin):
                 "recipient",
                 "booking",
                 "message",
+                "message_ru",
+                "message_kk",
             )
         return fields
     
@@ -128,7 +146,7 @@ class NotificationAdmin(ModelAdmin):
     def short_message(self, obj: Notification) -> str:
         """Show shortened notification message."""
 
-        message = obj.message.strip()
+        message = get_translated_value(obj, "message").strip()
 
         if len(message) > 80:
             return f"{message[:77]}..."

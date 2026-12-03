@@ -24,6 +24,16 @@ class Notification(AbstractBaseModel):
     message = TextField(
         verbose_name="Message"
     )
+    
+    message_ru = TextField(
+        verbose_name="Message in Russian",
+        blank=True
+        )
+    
+    message_kk = TextField(
+        verbose_name="Message in Kazakh",
+        blank=True
+    )
 
     is_read = BooleanField(
         verbose_name="Is read",
@@ -41,10 +51,10 @@ class Notification(AbstractBaseModel):
         """Require nonblank text and recipient related to booking."""
         
         super().clean()
-        errors: dict[str, str] = {}
+        errors: dict[str, ValidationError] = {}
 
         if not (self.message or "").strip():
-            errors["message"] = "Message need to be filled."
+            errors["message"] = ValidationError("Message need to be filled.", code="blank")
 
         if (self.recipient_id is not None and self.booking_id is not None):
             try:
@@ -56,8 +66,9 @@ class Notification(AbstractBaseModel):
                 booking_user_id is not None
                 and self.recipient_id != booking_user_id
             ):
-                errors["recipient"] = (
-                    "Recipient should match booking creator"
+                errors["recipient"] = ValidationError(
+                    "Recipient should match booking creator",
+                    code="invalid_recipient"
             )
         
         if errors:
