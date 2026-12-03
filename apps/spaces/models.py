@@ -128,6 +128,18 @@ class Space(AbstractBaseModel):
         verbose_name="Name",
         max_length=NAME_MAX_LENGTH,
     )
+    name_ru=CharField(
+            verbose_name=_("Name (Russian)"),
+            max_length=NAME_MAX_LENGTH,
+            blank=True,
+            default="",
+        )
+    name_kk=CharField(
+            verbose_name=_("Name (Kazakh)"),
+            max_length=NAME_MAX_LENGTH,
+            blank=True,
+            default="",
+        )
     number = CharField(
         verbose_name="Number",
         max_length=NUMBER_MAX_LENGTH,
