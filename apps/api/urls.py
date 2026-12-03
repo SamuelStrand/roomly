@@ -4,8 +4,9 @@ from rest_framework.routers import SimpleRouter
 from apps.api.views import ContractExampleViewSet
 from apps.bookings.views import BookingViewSet
 from apps.notifications.views import NotificationViewSet
-from apps.schedules.views import OpeningHoursViewSet
+from apps.schedules.views import BlockedPeriodViewSet, OpeningHoursViewSet
 from apps.users.views import CustomUserViewSet
+
 
 app_name = "api"
 
@@ -15,7 +16,16 @@ router.register(
     viewset=ContractExampleViewSet,
     basename="contract-example",
 )
-router.register("opening-hours", OpeningHoursViewSet, basename="opening-hours")
+router.register(
+    prefix="opening-hours",
+    viewset=OpeningHoursViewSet,
+    basename="opening-hours",
+)
+router.register(
+    prefix="blocked-periods",
+    viewset=BlockedPeriodViewSet,
+    basename="blocked-period",
+)
 router.register(
     prefix="users",
     viewset=CustomUserViewSet,
@@ -26,7 +36,11 @@ router.register(
     viewset=NotificationViewSet,
     basename="notification",
 )
-router.register(prefix="bookings", viewset=BookingViewSet, basename="booking")
+router.register(
+    prefix="bookings",
+    viewset=BookingViewSet,
+    basename="booking",
+)
 
 urlpatterns = [
     path("auth/", include("apps.users.urls")),

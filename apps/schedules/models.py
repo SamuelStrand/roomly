@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
 
@@ -133,7 +134,22 @@ class BlockedPeriod(AbstractBaseModel):
     )
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()
-    reason = models.CharField(max_length=REASON_MAX_LEN)
+    reason = models.CharField(
+        max_length=REASON_MAX_LEN,
+        verbose_name=_("Reason"),
+    )
+    reason_ru = models.CharField(
+            verbose_name=_("Reason (Russian)"),
+            max_length=REASON_MAX_LEN,
+            blank=True,
+            default="",
+    )
+    reason_kk = models.CharField(
+                verbose_name=_("Reason (Kazakh)"),
+                max_length=REASON_MAX_LEN,
+                blank=True,
+                default="",
+    )
 
     class Meta:
         """Database configuration for blocked periods."""
