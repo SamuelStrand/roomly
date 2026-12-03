@@ -3,6 +3,7 @@ from rest_framework.serializers import ModelSerializer, ValidationError
 
 from apps.notifications.models import Notification
 from apps.abstracts.translations import TranslatedFieldsSerializerMixin
+from apps.notifications.services import record_notification
 
 class NotificationSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
     """Render localized inbox item and accept translated text on creation."""
@@ -33,11 +34,8 @@ class NotificationSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
 
     def create(self, validated_data):
         """Run the existing booking and message checks before saving."""
-        notification = Notification(**validated_data)
-        notification.clean()
-        notification.save()
 
-        return notification
+        return record_notification(Notification(**validated_data))
 
     def update(self, instance, validated_data):
         """Persist just read and its update timestamp."""
