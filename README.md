@@ -241,7 +241,14 @@ using the same lock exited with code `73`.
   `enqueue_on_commit(task, event_id=event_key, args=(record_id, event_key))`.
   `event_id` is used for logging. The task receives the values in `args`.
   If you write to a different database, pass the same `using` value.
-- The five Beat slots start off. When a task appears in `inspect registered`, add its slot to `ACTIVE_BEAT_SLOTS` in `settings/beat.py`. Restart Beat.
+- To enable a registered periodic task, add its slot to `ACTIVE_BEAT_SLOTS`
+  in `settings/beat.py` and restart Beat.
+
+### Clearing expired sessions
+
+The `purge-expired-sessions` slot runs daily at 02:00 in `Asia/Qyzylorda`.
+It uses Django's database session cleanup and logs `expired_sessions_purged`
+after each run. Sessions that are still valid keep their expiry times.
 
 ### Completing ended bookings
 

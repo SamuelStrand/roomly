@@ -24,7 +24,8 @@ BEAT_SLOTS = {
 }
 
 ACTIVE_BEAT_SLOTS: tuple[str, ...] = (
+    "purge-expired-sessions",
     "complete-ended-bookings",
-    "retry-pending-deliveries"
+    "retry-pending-deliveries",
 )
 BEAT_SCHEDULE = {slot: BEAT_SLOTS[slot] for slot in ACTIVE_BEAT_SLOTS}
