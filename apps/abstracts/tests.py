@@ -2,7 +2,7 @@ from typing import Any
 
 from django.db.models import CharField, Model
 from django.forms import ModelForm
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import isolate_apps
 from django.utils.translation import override
 from rest_framework.serializers import ModelSerializer, ValidationError
@@ -13,6 +13,7 @@ from apps.abstracts.translations import (
     get_language_code,
     get_translated_value,
 )
+from apps.spaces.models import Building
 
 TRANSLATIONS={"en":"Main building","ru":"Главный корпус","kk":"Негізгі ғимарат"}
 
@@ -128,9 +129,11 @@ class TranslatedFieldsTests(SimpleTestCase):
     def test_admin_form(self)->None:
         """A new text needs all languages,old rows can stay English only"""
         new_form=self.form_class(data={"name":"Main","name_ru":"","name_kk":""})
+        old_building=self.model(id=2,name="Library")
+        old_building._state.adding=False
         old_form=self.form_class(
             data={"name":"Library","name_ru":"","name_kk":""},
-            instance=self.model(id=2,name="Library"),
+            instance=old_building,
             )
         self.assertEqual(
             new_form.errors.get_json_data(),
@@ -150,6 +153,19 @@ class TranslatedFieldsTests(SimpleTestCase):
             },
         )
         self.assertTrue(old_form.is_valid(),old_form.errors)
+
+    def test_admin_form_with_initial_name(self)->None:
+        """A new row needs all languages even when the name was prefilled"""
+        form=self.form_class(
+            initial={"name":"Main"},
+            data={"name":"Main","name_ru":"","name_kk":""},
+        )
+
+        self.assertNotIn("name",form.changed_data)
+        self.assertEqual(
+            sorted(form.errors.as_data()),
+            ["name_kk","name_ru"],
+        )
     
     def get_model_values(self,translations:dict[str,str])->dict[str,str]:
         """Return the model field values for the translations"""
@@ -159,7 +175,38 @@ class TranslatedFieldsTests(SimpleTestCase):
             "name_kk":translations["kk"],
         }  
 
+class TranslatedUniqueTests(TestCase):
+    """Check that the English text keeps the model rules, such as unique=True"""
 
+    class BuildingSerializer(TranslatedFieldsSerializerMixin,ModelSerializer):
+        """Building with a translated unique name"""
+
+        class Meta:
+            """Meta data of the Serializer"""
+            model=Building
+            fields=("id","name")
+            translated_fields=("name",)
+
+    def test_duplicate_name(self)->None:
+        """A second building with the same English name gets 400, not 500"""
+        Building.objects.create(name="Main building")
+        serializer=self.BuildingSerializer(data={"name_translations":TRANSLATIONS})
+
+        with self.assertRaises(ValidationError) as context:
+            serializer.is_valid(raise_exception=True)
+        self.assertEqual(
+            context.exception.get_codes(),
+            {"name_translations":{"en":["unique"]}},
+        )
+
+    def test_same_name_on_update(self)->None:
+        """A building can keep its own name when its translations change"""
+        building=Building.objects.create(name="Main building")
+        serializer=self.BuildingSerializer(
+            building,data={"name_translations":TRANSLATIONS},partial=True
+        )
+
+        self.assertTrue(serializer.is_valid(),serializer.errors)
 
 
 

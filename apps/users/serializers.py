@@ -1,5 +1,15 @@
-from rest_framework import serializers
+from collections.abc import Mapping
+from typing import Any
 
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail
+from rest_framework.settings import api_settings
+
+from apps.api.exceptions import django_validation_detail
 from apps.users.models import CustomUser
 
 
@@ -11,3 +21,147 @@ class LoginSerializer(serializers.Serializer):
 
     def validate_email(self, email: str) -> str:
         return CustomUser.objects.normalize_email(email)
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    """Expose an account profile to its owner or a superuser."""
+
+    class Meta:
+        model = CustomUser
+        fields = (
+            "id",
+            "email",
+            "full_name",
+            "phone",
+            "identity_number",
+            "role",
+            "preferred_language",
+            "is_active",
+        )
+        read_only_fields = fields
+
+
+class UserLookupSerializer(serializers.ModelSerializer):
+    """Expose only the identity fields needed by staff."""
+
+    class Meta:
+        model = CustomUser
+        fields = ("id", "full_name")
+        read_only_fields = fields
+
+
+class UserInputSerializer(serializers.ModelSerializer):
+    """Accept only the fields declared for the current operation."""
+
+    def to_internal_value(self, data: Any) -> dict[str, Any]:
+        """Reject extra fields and normalize email before uniqueness checks."""
+        if isinstance(data, Mapping):
+            unknown = sorted(set(data) - set(self.fields))
+            if unknown:
+                raise serializers.ValidationError(
+                    {
+                        name: [
+                            ErrorDetail(
+                                _("This field is not writable."),
+                                code="not_writable",
+                            ),
+                        ]
+                        for name in unknown
+                    },
+                )
+            email = data.get("email")
+            if isinstance(email, str):
+                data = dict(data.items())
+                data["email"] = CustomUser.objects.normalize_email(email.strip())
+        return super().to_internal_value(data)
+
+
+class UserCreateSerializer(UserInputSerializer):
+    """Validate credentials and provision an account through its manager."""
+
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    class Meta:
+        model = CustomUser
+        fields = (
+            "email",
+            "full_name",
+            "phone",
+            "identity_number",
+            "role",
+            "password",
+        )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Attach Django password policy errors to the password field."""
+        account = CustomUser(email=attrs["email"], full_name=attrs["full_name"])
+        try:
+            validate_password(attrs["password"], user=account)
+        except DjangoValidationError as error:
+            details = django_validation_detail(error)
+            raise serializers.ValidationError(
+                {"password": details[api_settings.NON_FIELD_ERRORS_KEY]},
+            ) from error
+        return attrs
+
+    def create(self, validated_data: dict[str, Any]) -> CustomUser:
+        """Create the account with a hashed password and default permissions."""
+        return CustomUser.objects.create_user(**validated_data)
+
+
+class UserEditSerializer(UserInputSerializer):
+    """Allow changes to the account holder's name and contact details."""
+
+    class Meta:
+        model = CustomUser
+        fields = ("full_name", "phone", "identity_number")
+
+    def update(
+        self,
+        instance: CustomUser,
+        validated_data: dict[str, Any],
+    ) -> CustomUser:
+        """Write only supplied fields and refresh the modification timestamp."""
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        if validated_data:
+            instance.save(update_fields=(*validated_data, "updated_at"))
+        return instance
+
+
+class AdminUserEditSerializer(UserEditSerializer):
+    """Let superusers also change login emails and university roles."""
+
+    class Meta(UserEditSerializer.Meta):
+        fields = (*UserEditSerializer.Meta.fields, "email", "role")
+
+
+class PreferredLanguageSerializer(UserInputSerializer):
+    """Validate the supported language supplied to the profile action."""
+
+    class Meta:
+        model = CustomUser
+        fields = ("preferred_language",)
+        extra_kwargs = {"preferred_language": {"required": True}}
+
+
+def save_user(serializer: UserInputSerializer) -> CustomUser:
+    """Turn a concurrent duplicate email into the usual field error."""
+    try:
+        with transaction.atomic():
+            return serializer.save()
+    except IntegrityError as error:
+        email = serializer.validated_data.get("email")
+        pk = getattr(serializer.instance, "pk", None)
+        if email and CustomUser.objects.filter(email=email).exclude(pk=pk).exists():
+            raise serializers.ValidationError(
+                {
+                    "email": [
+                        ErrorDetail(
+                            _("A user with this email already exists."),
+                            code="unique",
+                        ),
+                    ],
+                },
+            ) from error
+        raise
