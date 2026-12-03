@@ -3,15 +3,19 @@ from rest_framework.routers import SimpleRouter
 
 from apps.api.views import ContractExampleViewSet
 from apps.bookings.views import BookingViewSet
-from apps.schedules.views import BlockedPeriodViewSet, OpeningHoursViewSet, TimetableViewSet
-from apps.users.views import CustomUserViewSet
-from apps.notifications.views import NotificationViewSet 
+from apps.notifications.views import NotificationViewSet
+from apps.schedules.permissions import TimetableEmailPermission
+from apps.schedules.views import (
+    BlockedPeriodViewSet,
+    OpeningHoursViewSet,
+    TimetableViewSet,
+)
 from apps.spaces.views import (
     BuildingViewSet,
     SpaceTypeViewSet,
-    EquipmentViewSet
+    EquipmentViewSet,
 )
-
+from apps.users.views import CustomUserViewSet
 
 app_name = "api"
 
@@ -68,6 +72,13 @@ urlpatterns = [
         "schedules/rooms/<int:space_id>/timetable/",
         TimetableViewSet.as_view({"get": "retrieve"}),
         name="room-timetable",
+    ),
+    path(
+        "schedules/rooms/<int:space_id>/timetable/email/",
+        TimetableViewSet.as_view(
+            {"post": "email"}, permission_classes=(TimetableEmailPermission,),
+        ),
+        name="room-timetable-email",
     ),
     *router.urls,
 ]

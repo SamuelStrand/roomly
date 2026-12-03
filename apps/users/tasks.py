@@ -2,6 +2,7 @@ import logging
 from smtplib import SMTPResponseException, SMTPServerDisconnected
 
 from celery import shared_task
+from django.contrib.sessions.backends.db import SessionStore
 from django.core.cache import cache
 from django.core.mail import get_connection, send_mail
 from django.template.loader import render_to_string
@@ -127,3 +128,10 @@ def send_password_change_alert(user_id: int, event_id: str, changed_at: str) -> 
         "users/email/password_changed.txt",
         changed_at,
     )
+
+
+@shared_task
+def purge_expired_sessions() -> None:
+    """Clear expired records from Django's database session store."""
+    SessionStore.clear_expired()
+    logger.info("event=expired_sessions_purged")
