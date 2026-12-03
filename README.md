@@ -255,7 +255,8 @@ changed meanwhile and is checked again on the next run. Running it twice is safe
 
 Submitting, approving, rejecting and cancelling a booking (API or Admin, also
 cancellation through DELETE) queues a notice after commit. The task writes one
-`Notification` in the applicant's preferred language. Event keys:
+`Notification` through `record_notification()` with the text in English, Russian
+and Kazakh. Event keys:
 `booking-submitted:<id>`, `booking-approved:<id>`, `booking-rejected:<id>`,
 `booking-cancelled:<id>`. `Notification.event_key` is unique, so a repeated task
 adds nothing. Database errors are retried three times with backoff up to 30 s.
@@ -350,8 +351,8 @@ enter a message, and save. New notifications are unread. Existing message text
 and relations are read-only; staff with change permission can edit read status
 or use **Mark selected unread notification as read**.
 
-Notifications are created manually in Admin. Booking changes do not generate
-notifications or send email automatically.
+Notifications can be created manually in Admin. Booking changes also create
+them automatically, see [Booking notices](#booking-notices). No email is sent.
 
 ## Booking and schedule rules
 
@@ -507,7 +508,7 @@ After adding translatable strings, update the catalogs and fill in the new
 RU and KK entries:
 
 ~~~powershell
-.\.venv\Scripts\python.exe manage.py makemessages --locale ru --locale kk --add-location file --no-obsolete
+.\.venv\Scripts\python.exe manage.py makemessages --locale ru --locale kk --add-location file --no-obsolete --ignore .venv --ignore venv
 ~~~
 
 ## Development checks
@@ -515,10 +516,15 @@ RU and KK entries:
 Run from the project root:
 
 ~~~powershell
+.\.venv\Scripts\python.exe manage.py compilemessages --ignore .venv --ignore venv
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe manage.py test
 ~~~
+
+Compile the catalogs before the tests: without the `.mo` files the RU and KK
+tests get English messages and fail. The rate limit tests need Redis.
 
 When changing a model, generate and commit the corresponding migration:
 
