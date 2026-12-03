@@ -483,7 +483,7 @@ After adding translatable strings, update the catalogs and fill in the new
 RU and KK entries:
 
 ~~~powershell
-.\.venv\Scripts\python.exe manage.py makemessages --locale ru --locale kk --add-location file --no-obsolete
+.\.venv\Scripts\python.exe manage.py makemessages --locale ru --locale kk --add-location file --no-obsolete --ignore .venv --ignore venv
 ~~~
 
 ## Development checks
@@ -491,10 +491,15 @@ RU and KK entries:
 Run from the project root:
 
 ~~~powershell
+.\.venv\Scripts\python.exe manage.py compilemessages --ignore .venv --ignore venv
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe manage.py test
 ~~~
+
+Compile the catalogs before the tests: without the `.mo` files the RU and KK
+tests get English messages and fail. The rate limit tests need Redis.
 
 When changing a model, generate and commit the corresponding migration:
 

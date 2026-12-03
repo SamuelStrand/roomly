@@ -44,3 +44,19 @@ msgstr "CSRF токенін тексеру сәтсіз аяқталды."
 #: apps/users/views.py
 msgid "Invalid email or password."
 msgstr "Электрондық пошта немесе құпиясөз қате."
+
+#: apps/users/permissions.py
+msgid "You do not have access to this account."
+msgstr "Бұл тіркелгіге кіруге рұқсатыңыз жоқ."
+
+#: apps/users/serializers.py
+msgid "This field is not writable."
+msgstr "Бұл өрісті өзгертуге болмайды."
+
+#: apps/users/serializers.py
+msgid "A user with this email already exists."
+msgstr "Бұл электрондық пошта тіркелген."
+
+#: apps/users/services.py
+msgid "The last active superuser cannot be archived."
+msgstr "Соңғы белсенді суперпайдаланушыны мұрағаттауға болмайды."
