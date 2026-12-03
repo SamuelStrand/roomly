@@ -1,5 +1,5 @@
 import logging
-from smtplib import SMTPException, SMTPRecipientsRefused
+from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException
 from datetime import timedelta
 
 from celery import shared_task
@@ -7,7 +7,8 @@ from django.core.mail import send_mail, get_connection
 from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
-from django.utils import timezome, translation
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
 
 from apps.abstracts.translations import get_translated_value
 from apps.notifications.models import Notification
@@ -19,21 +20,22 @@ EMAIL_TIMEOUT_SECONDS = 30
 CLAIM_DURATION = timedelta(minutes=5)
 RETRY_DELAY = timedelta(minutes=5)
 
-def due_delivery(now):
+def due_deliveries(now):
     """Select due work, including expired claims that need terminal cleanup."""
     state = Notification.DeliveryState
     due = Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=now)
     pending = Q(delivery_state=state.PENDING) & due
     failed = Q(delivery_state=state.FAILED, next_attempt_at__lte=now)
-    expired = Q(delivery_state=state.SENDING, claimed_untill__lte=now)
-    return Notification.objects.filter(deleted_at__issnull=True).filter(
-            ((pending | failed) & Q (attempt_count__lt=MAX_ATTEMPTS)) | expired
+    expired = Q(delivery_state=state.SENDING, claimed_until__lte=now)
+    return Notification.objects.filter(deleted_at__isnull=True).filter(
+            ((pending | failed) & Q(attempt_count__lt=MAX_ATTEMPTS)) | expired
     )
 
 def send_notice_email(adress:str, subject: str, introduction: str, content: str) -> None:
     """Render plaintext body and send one message."""
     body = render_to_string(
-        "notifications/email.txt", {"introduction": introduction},
+        "notifications/email.txt",
+        {"introduction": introduction, "content": content},
     )
 
     sent = send_mail(
@@ -47,7 +49,7 @@ def send_notice_email(adress:str, subject: str, introduction: str, content: str)
 
 def is_transient_email_error(exc: Exception) -> bool:
     """Retry temporary SMTP replies and network failures."""
-    if isinstance(exc, SMTPException):
+    if isinstance(exc, SMTPResponseException):
         return 400 <= exc.smtp_code < 500
     if isinstance(exc, SMTPRecipientsRefused):
         return any(400 <= code < 500 for code, _reply in exc.recipients.values())
@@ -56,13 +58,13 @@ def is_transient_email_error(exc: Exception) -> bool:
 
 @shared_task
 def deliver_notification_email(notification_id: int) -> str:
-    """"""
+    """Send a notification email and save the result."""
 
     state = Notification.DeliveryState
 
     with transaction.atomic():
         now = timezone.now()
-        notice = due_delivery(now).select_for_update().filter(
+        notice = due_deliveries(now).select_for_update().filter(
             pk=notification_id
         ).first()
 
@@ -74,7 +76,7 @@ def deliver_notification_email(notification_id: int) -> str:
             notice.next_attempt_at = None
             notice.claimed_until = None
             notice.save(update_fields=(
-                "delivery_state", "next_attempt_at", "claimed_untill", "updated_at",
+                "delivery_state", "next_attempt_at", "claimed_until", "updated_at",
             ))
             return "failed"
 
@@ -83,63 +85,67 @@ def deliver_notification_email(notification_id: int) -> str:
         notice.claimed_until = now + CLAIM_DURATION
         notice.next_attempt_at = None
         notice.save(update_fields=(
-            "attempt_count", "delivery_state", "claimed_untill", 
+            "attempt_count", "delivery_state", "claimed_until", 
             "next_attempt_at", "updated_at",
         ))
 
-        claim = Notification.objects.filter(
-            pk=notice.pk,
-            delivery_state=state.SENDING,
-            attempt_count=notice.attempt_count,
+    claim = Notification.objects.filter(
+        pk=notice.pk,
+        delivery_state=state.SENDING,
+        attempt_count=notice.attempt_count,
+    )
+
+    now = timezone.now()
+
+    if not claim.filter(
+        deleted_at__isnull=True,
+        recipient__is_active=True,
+        claimed_until__gt=now
+    ).exists():
+        claim.filter(claimed_until__gt=now).update(
+            delivery_state=state.FAILED,
+            claimed_until=None,
+            updated_at=now,
+        )
+        return "skipped"
+
+    try:
+        with translation.override(get_preferred_language(notice.recipient)):
+            send_notice_email(
+                notice.recipient.email,
+                _("Roomly booking notice"),
+                _("You have a new booking notification."),
+                get_translated_value(notice, "message")
+            )
+    except (SMTPException, OSError) as exc:
+        now = timezone.now()
+        next_attempt_at = None
+
+        if notice.attempt_count < MAX_ATTEMPTS and is_transient_email_error(exc):
+            next_attempt_at = now + RETRY_DELAY
+
+        claim.update(
+            delivery_state=state.FAILED,
+            claimed_until=None,
+            next_attempt_at=next_attempt_at,
+            updated_at=now,
         )
 
-        if not claim.filter(
-            deleted_at__isnull=True,
-            recipient__is_active=True,
-            claimed_until__gt=now
-        ).exists():
-            claim.filter().update(
+        logger.warning(
+            "event=notification_email_failed notification_id=%s attempt=%s error_type=%s",
+            notice.pk, notice.attempt_count, type(exc).__name__,
+        )
 
-            )
-            return "skipped"
+        return "retryable" if next_attempt_at else "failed"
 
-        try:
-            with translation.override(get_preferred_language(notice.recipient)):
-                send_notice_email(
-                    notice.recipient.email,
-                    _("Roomly booking notice"),
-                    _("You have a new booking notification."),
-                    get_translated_value(notice, "message")
-                )
-        except (SMTPException, OSError) as exc:
-            now = timezome.now()
-            next_attempt_at = None
+    now = timezone.now()
 
-            if notice.attempt_count < MAX_ATTEMPTS and is_transient_email_error(exc):
-                next_attempt_at = now + RETRY_DELAY
+    if claim.update(
+        delivery_state=state.SENT,
+        sent_at=now,
+        claimed_until=None,
+        updated_at=now,
+    ):
+        return "sent"
 
-            claim.update(
-                delivery_state=state.FAILED,
-                claimed_untill=None,
-                next_attempt_at=next_attempt_at,
-                updated_at=now,
-            )
-
-            logger.warning(
-                "event=notification_email_failed notification_id=%s attempt=%s error_type=%s",
-                notice.pk, notice.attempt_count, type(exc).__name__,
-            )
-
-            return "retryable" if next_attempt_at else "failed"
-
-        now = timezome.now()
-
-        if claim.update(
-            delivery_state=state.SENT,
-            sent_at=now,
-            claimed_untill=None,
-            updated_at=now,
-        ):
-            return "sent"
-
-        return "claim_expired"
+    return "claim_expired"
