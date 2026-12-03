@@ -227,7 +227,7 @@ def send_unread_digest(self, user_id: int) -> str:
         )
         return "empty"
 
-    with translation.override(get_preferred_language(notice.recipient)):
+    with translation.override(get_preferred_language(recipient)):
         send_notice_email(
             recipient.email,
             _("Roomly unread notifications"),
