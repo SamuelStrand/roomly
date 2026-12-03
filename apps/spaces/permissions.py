@@ -5,6 +5,7 @@ from rest_framework.request import Request as DRFRequest
 from rest_framework.views import APIView
 
 from apps.users.models import CustomUser
+from apps.spaces.models import Space
 
 MODEL_ACTIONS={
     "POST":"add",
@@ -51,3 +52,11 @@ class CatalogPermission(BasePermission):
             model=type(obj),
             action=MODEL_ACTIONS[request.method],
         )
+
+def can_see_inactive_rooms(user:CustomUser)->bool:
+    """Staff with the view permission for rooms also see inactive rooms"""
+    return user.is_authenticated and has_model_permission(
+        user=user,
+        model=Space,
+        action="view",
+    )

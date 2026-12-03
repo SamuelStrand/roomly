@@ -37,7 +37,9 @@ class CatalogAdmin(ModelAdmin):
     ) -> bool:
         return False
 
-
+class SpaceAdminForm(TranslatedFieldsFormMixin,SpaceLockForm):
+    """Room form-the name in 3 languages,saved under the room lock"""
+    translated_fields=("name",)
 @admin.register(Building)
 class BuildingAdmin(CatalogAdmin):
     """Building list with name search"""
@@ -78,7 +80,7 @@ class SpaceEquipmentInline(TabularInline):
 class SpaceAdmin(ModelAdmin):
     """Search,filters,autocomplete and equipment inline in rooms"""
 
-    form = SpaceLockForm
+    form = SpaceAdminForm
     list_display = (
         "number",
         "name",
@@ -91,7 +93,7 @@ class SpaceAdmin(ModelAdmin):
     )
     list_display_links = ("number", "name")
     list_filter = ("building", "space_type", "is_active", "equipment")
-    search_fields = ("name", "number")
+    search_fields = ("name","name_ru","name_kk","number")
     autocomplete_fields = ("building", "space_type")
     readonly_fields = TIMESTAMP_FIELDS
     list_select_related = ("building", "space_type")
@@ -101,7 +103,7 @@ class SpaceAdmin(ModelAdmin):
     )
     fieldsets = (
         ("Location", {"fields": ("building", "number", "floor")}),
-        ("Room", {"fields": ("name", "space_type", "capacity", "is_active")}),
+        ("Room", {"fields": ("name","name_ru","name_kk","space_type", "capacity", "is_active")}),
         ("Dates", {"fields": TIMESTAMP_FIELDS}),
     )
 

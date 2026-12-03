@@ -9,7 +9,9 @@ from apps.notifications.views import NotificationViewSet
 from apps.spaces.views import (
     BuildingViewSet,
     SpaceTypeViewSet,
-    EquipmentViewSet
+    EquipmentViewSet,
+    SpaceViewSet,
+    SpaceEquipmentViewSet
 )
 
 
@@ -61,6 +63,17 @@ router.register(
     viewset=EquipmentViewSet,
     basename="equipment"
 )
+router.register(
+    prefix="spaces",
+    viewset=SpaceViewSet,
+    basename="space"
+)
+router.register(
+    prefix="space-equipment",
+    viewset=SpaceEquipmentViewSet,
+    basename="space-equipment"
+)
+
 
 urlpatterns = [
     path("auth/", include("apps.users.urls")),
