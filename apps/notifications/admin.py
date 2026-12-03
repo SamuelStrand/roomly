@@ -1,31 +1,45 @@
 from typing import Any
 
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from unfold.admin import ModelAdmin
 
+from apps.abstracts.translations import (
+    TranslatedFieldsFormMixin,
+    get_translated_value,
+)
 from apps.notifications.models import Notification
+from apps.notifications.services import record_notification
 
 Fieldsets = tuple[tuple[str, dict[str, Any]], ...]
+
+
+class NotificationAdminForm(TranslatedFieldsFormMixin, forms.ModelForm):
+    """Ask for all three texts when operators add a notice."""
+
+    translated_fields = ("message",)
 
 
 @admin.register(Notification)
 class NotificationAdmin(ModelAdmin):
     """Notification model admin configuration class."""
 
+    form = NotificationAdminForm
     list_display = (
         "id",
         "recipient_email",
         "booking",
         "short_message",
         "is_read",
+        "delivery_state",
         "created_at",
     )
     list_display_links = ("id",)
     list_filter = ("is_read", "recipient")
-    search_fields = ("message", "recipient__email")
+    search_fields = ("message", "message_ru", "message_kk", "recipient__email")
     autocomplete_fields = ("recipient", "booking")
     list_select_related = ("recipient", "booking")
     ordering = ("-created_at",)
@@ -35,6 +49,12 @@ class NotificationAdmin(ModelAdmin):
         "created_at",
         "updated_at",
         "deleted_at",
+        "event_key",
+        "delivery_state",
+        "attempt_count",
+        "next_attempt_at",
+        "claimed_until",
+        "sent_at"
     )
     actions = ("mark_as_read",)
 
@@ -47,6 +67,8 @@ class NotificationAdmin(ModelAdmin):
                     "recipient",
                     "booking",
                     "message",
+                    "message_ru",
+                    "message_kk",
                 ),
             },
         ),
@@ -59,6 +81,21 @@ class NotificationAdmin(ModelAdmin):
                     "is_read",
                 ), 
             },
+        ),
+
+        (
+            "Delivery",
+            {
+                "classes": ("tab",),
+                "fields": (
+                    "event_key",
+                    "delivery_state",
+                    "attempt_count",
+                    "next_attempt_at",
+                    "claimed_until",
+                    "sent_at"
+                )
+            }
         ),
         
         (
@@ -83,6 +120,8 @@ class NotificationAdmin(ModelAdmin):
                     "recipient",
                     "booking",
                     "message",
+                    "message_ru",
+                    "message_kk",
                 ),
             },
         ),
@@ -113,9 +152,18 @@ class NotificationAdmin(ModelAdmin):
                 "recipient",
                 "booking",
                 "message",
+                "message_ru",
+                "message_kk",
             )
         return fields
-    
+
+    def save_model(self, request, obj, form, change) -> None:
+        """Use shared add path and update only editable fields."""
+        if change:
+            obj.save(update_fields=("is_read", "updated_at"))
+        else:
+            record_notification(obj)
+     
     @admin.display(
         description="Recipient email", 
         ordering="recipient__email"
@@ -128,7 +176,7 @@ class NotificationAdmin(ModelAdmin):
     def short_message(self, obj: Notification) -> str:
         """Show shortened notification message."""
 
-        message = obj.message.strip()
+        message = get_translated_value(obj, "message").strip()
 
         if len(message) > 80:
             return f"{message[:77]}..."

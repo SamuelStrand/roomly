@@ -2,8 +2,11 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from apps.api.views import ContractExampleViewSet
+from apps.bookings.views import BookingViewSet
+from apps.notifications.views import NotificationViewSet
 from apps.schedules.views import BlockedPeriodViewSet, OpeningHoursViewSet
 from apps.users.views import CustomUserViewSet
+
 
 app_name = "api"
 
@@ -27,6 +30,16 @@ router.register(
     prefix="users",
     viewset=CustomUserViewSet,
     basename="user",
+)
+router.register(
+    prefix="notifications",
+    viewset=NotificationViewSet,
+    basename="notification",
+)
+router.register(
+    prefix="bookings",
+    viewset=BookingViewSet,
+    basename="booking",
 )
 
 urlpatterns = [

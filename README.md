@@ -243,7 +243,32 @@ using the same lock exited with code `73`.
   If you write to a different database, pass the same `using` value.
 - The five Beat slots start off. When a task appears in `inspect registered`, add its slot to `ACTIVE_BEAT_SLOTS` in `settings/beat.py`. Restart Beat.
 
-### Retry or send again
+### Completing ended bookings
+
+Beat runs `apps.bookings.tasks.complete_ended_bookings` every five minutes
+(the `complete-ended-bookings` slot). It moves approved, not archived bookings
+whose end time has passed to `completed`, rechecking each row under the room
+lock. The worker logs `selected`, `updated` and `skipped`; a skipped row was
+changed meanwhile and is checked again on the next run. Running it twice is safe.
+
+### Booking notices
+
+Submitting, approving, rejecting and cancelling a booking (API or Admin, also
+cancellation through DELETE) queues a notice after commit. The task writes one
+`Notification` through `record_notification()` with the text in English, Russian
+and Kazakh. Event keys:
+`booking-submitted:<id>`, `booking-approved:<id>`, `booking-rejected:<id>`,
+`booking-cancelled:<id>`. `Notification.event_key` is unique, so a repeated task
+adds nothing. Database errors are retried three times with backoff up to 30 s.
+
+If the web log shows `task_enqueue_failed` with `event_id=booking-approved:12`,
+the booking is saved but the notice is not queued. When Redis is back, check the
+booking and send the same event again (`approved` and `12` come from the key):
+
+~~~bash
+python manage.py shell -c "from apps.bookings.models import Booking; from apps.bookings.services import queue_notice; queue_notice(Booking.objects.get(pk=12), 'approved')"
+~~~
+
 
 - Retry only errors that may go away. Start with up to three retries. Use backoff up to 30 seconds and jitter, a small random wait.
 - If the log shows `task_enqueue_failed`, find the event by its ID. Check that
@@ -326,8 +351,8 @@ enter a message, and save. New notifications are unread. Existing message text
 and relations are read-only; staff with change permission can edit read status
 or use **Mark selected unread notification as read**.
 
-Notifications are created manually in Admin. Booking changes do not generate
-notifications or send email automatically.
+Notifications can be created manually in Admin. Booking changes also create
+them automatically, see [Booking notices](#booking-notices). No email is sent.
 
 ## Booking and schedule rules
 
@@ -483,7 +508,7 @@ After adding translatable strings, update the catalogs and fill in the new
 RU and KK entries:
 
 ~~~powershell
-.\.venv\Scripts\python.exe manage.py makemessages --locale ru --locale kk --add-location file --no-obsolete
+.\.venv\Scripts\python.exe manage.py makemessages --locale ru --locale kk --add-location file --no-obsolete --ignore .venv --ignore venv
 ~~~
 
 ## Development checks
@@ -491,10 +516,15 @@ RU and KK entries:
 Run from the project root:
 
 ~~~powershell
+.\.venv\Scripts\python.exe manage.py compilemessages --ignore .venv --ignore venv
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe manage.py test
 ~~~
+
+Compile the catalogs before the tests: without the `.mo` files the RU and KK
+tests get English messages and fail. The rate limit tests need Redis.
 
 When changing a model, generate and commit the corresponding migration:
 

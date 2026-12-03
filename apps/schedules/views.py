@@ -31,6 +31,7 @@ class OpeningHoursViewSet(ModelViewSet):
         
         if self.action != "list":
             return queryset
+
         filters = HoursFilter(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
         return queryset.filter(**filters.validated_data)
@@ -40,19 +41,22 @@ class OpeningHoursViewSet(ModelViewSet):
         """Prevent deletion of opening hours used by active bookings."""
         
         lock_for_write(instance)
+
         starts = Booking.objects.filter(
             space_id=instance.space_id,
             status__in=Booking.ACTIVE_STATUSES,
             end_time__gt=timezone.now(),
         ).values_list("start_time", flat=True)
+
         for start in starts:
             if timezone.localtime(start).weekday() == instance.weekday:
                 raise Conflict(
                     _("These opening hours are used by an active booking."),
                     code="opening_hours_in_use",
                 )
+
         self.queryset.filter(pk=instance.pk).delete()
-        
+
 
 class BlockedPeriodViewSet(ModelViewSet):
     """Provide CRUD operations and filtering for blocked periods."""
@@ -103,8 +107,7 @@ class BlockedPeriodViewSet(ModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance):
+      
         """Lock the affected room and physically delete the block."""
-        
         lock_for_write(instance)
-
         self.queryset.filter(pk=instance.pk).delete()
