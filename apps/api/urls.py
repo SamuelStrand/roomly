@@ -3,10 +3,14 @@ from rest_framework.routers import SimpleRouter
 
 from apps.api.views import ContractExampleViewSet
 from apps.bookings.views import BookingViewSet
+from apps.notifications.views import NotificationViewSet
 from apps.schedules.permissions import TimetableEmailPermission
-from apps.schedules.views import BlockedPeriodViewSet, OpeningHoursViewSet, TimetableViewSet
+from apps.schedules.views import (
+    BlockedPeriodViewSet,
+    OpeningHoursViewSet,
+    TimetableViewSet,
+)
 from apps.users.views import CustomUserViewSet
-from apps.notifications.views import NotificationViewSet 
 
 
 app_name = "api"
