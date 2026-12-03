@@ -62,3 +62,34 @@ msgstr "Пользователь с такой почтой уже сущест�
 #: apps/users/services.py
 msgid "The last active superuser cannot be archived."
 msgstr "Последнего активного суперпользователя нельзя архивировать."
+
+#: apps/users/serializers.py
+msgid "The current password is incorrect."
+msgstr "Текущий пароль неверен."
+
+#: apps/users/serializers.py
+msgid "The new password must differ from the current password."
+msgstr "Новый пароль должен отличаться от текущего."
+
+#: apps/users/tasks.py
+msgid "Welcome to Roomly"
+msgstr "Добро пожаловать в Roomly"
+
+#: apps/users/tasks.py
+msgid "Roomly password changed"
+msgstr "Пароль Roomly изменён"
+
+#: apps/users/templates/users/email/welcome.txt
+#, python-format
+msgid ""
+"Hello, %(full_name)s. Your Roomly account is ready. "
+"Use your email address to sign in."
+msgstr ""
+"Здравствуйте, %(full_name)s. Ваш аккаунт Roomly готов. "
+"Для входа используйте электронную почту."
+
+#: apps/users/templates/users/email/password_changed.txt
+#, python-format
+msgid "Hello, %(full_name)s. Your Roomly password was changed at %(changed_at)s."
+msgstr ""
+"Здравствуйте, %(full_name)s. Ваш пароль Roomly изменён в %(changed_at)s."
