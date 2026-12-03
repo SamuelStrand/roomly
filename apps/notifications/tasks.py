@@ -194,13 +194,13 @@ def retry_pending_deliveries() -> dict[str, int]:
 
     return result
 
-@shared_task
+@shared_task(bind=True)
 def send_unread_digest(self, user_id: int) -> str:
     """Send current unread notifications to user."""
 
     request_id = self.request.id
 
-    recipient = CustomUser.object.filter(
+    recipient = CustomUser.objects.filter(
         pk=user_id,
         is_active=True,
     ).first()
@@ -233,15 +233,15 @@ def send_unread_digest(self, user_id: int) -> str:
             _("Roomly unread notifications"),
             _("Your latest unread booking notifications:"),
             "\n\n".join(
-                get_translated_value(notice, "message")   
-                for notice in notices 
+                get_translated_value(notice, "message")
+                for notice in notices
             ),
         )
-    
-    if not notices:
-        logger.info(
-            "event=digest_sent request_id=%s count=%s",
-            request_id,
-            len(notices),
-        )
-        return "sent"
+
+    logger.info(
+        "event=digest_sent request_id=%s count=%s",
+        request_id,
+        len(notices),
+    )
+
+    return "sent"
