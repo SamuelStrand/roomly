@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+from django.utils.translation import gettext_lazy as _
 
 
 class SpacesConfig(AppConfig):
@@ -6,4 +7,8 @@ class SpacesConfig(AppConfig):
 
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'apps.spaces'
-    verbose_name = "Spaces"
+    verbose_name = _("Spaces")
+
+    def ready(self) -> None:
+        """Connect the catalog cache signals."""
+        from apps.spaces import signals  # noqa: F401

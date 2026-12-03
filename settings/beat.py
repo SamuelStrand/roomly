@@ -28,6 +28,7 @@ ACTIVE_BEAT_SLOTS: tuple[str, ...] = (
     "complete-ended-bookings",
     "retry-pending-deliveries",
     "audit-rooms-without-opening-hours",
+    "build-room-usage-summary",
 )
 
 BEAT_SCHEDULE = {slot: BEAT_SLOTS[slot] for slot in ACTIVE_BEAT_SLOTS}

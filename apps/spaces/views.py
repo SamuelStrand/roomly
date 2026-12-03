@@ -1,10 +1,38 @@
+import logging
+from typing import Any
+
 from django.db import transaction
 from django.db.models import Model, QuerySet
-from rest_framework.viewsets import ModelViewSet
+from django.http import HttpResponse
+from django.utils import translation
+from django.utils.translation import gettext_lazy as _
+from kombu.exceptions import OperationalError
+from redis.exceptions import RedisError
+from rest_framework import status
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
+from rest_framework.request import Request as DRFRequest
+from rest_framework.response import Response as DRFResponse
+from rest_framework.viewsets import ModelViewSet, ViewSet
 
+from apps.api.exceptions import Conflict, ServiceUnavailable
+from apps.api.rate_limit import rate_limit
+from apps.spaces.catalog import get_catalog
+from apps.spaces.exports import (
+    STATUS_FAILED,
+    STATUS_QUEUED,
+    create_export,
+    delete_export,
+    get_export,
+)
+from apps.spaces.filters import filter_rooms
 from apps.spaces.locking import lock_for_write
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
-from apps.spaces.permissions import CatalogPermission, can_see_inactive_rooms
+from apps.spaces.permissions import (
+    CatalogPermission,
+    ExportPermission,
+    can_see_inactive_rooms,
+)
 from apps.spaces.serializers import (
     BuildingSerializer,
     EquipmentSerializer,
@@ -13,9 +41,11 @@ from apps.spaces.serializers import (
     SpaceSerializer,
     SpaceTypeSerializer,
 )
+from apps.spaces.tasks import export_room_inventory
+from apps.spaces.usage import get_usage_summary
 from apps.users.authentication import AccountSessionAuthentication
 
-
+logger = logging.getLogger(__name__)
 class CatalogViewSet(ModelViewSet):
     """CRUD for a catalog lookup: buildings/space types/equipment"""
 
@@ -75,18 +105,36 @@ class SpaceViewSet(CatalogViewSet):
             return queryset
         filters = SpaceFilterSerializer(data=self.request.query_params.dict())
         filters.is_valid(raise_exception=True)
-        values = filters.validated_data
-        if "building" in values:
-            queryset = queryset.filter(building_id=values["building"])
-        if "space_type" in values:
-            queryset = queryset.filter(space_type_id=values["space_type"])
-        if "min_capacity" in values:
-            queryset = queryset.filter(capacity__gte=values["min_capacity"])
-        if "equipment" in values:
-            queryset = queryset.filter(equipment_links__equipment_id=values["equipment"])
-        if "is_active" in values and can_see_inactive_rooms(self.request.user):
-            queryset = queryset.filter(is_active=values["is_active"])
-        return queryset
+        return filter_rooms(
+            queryset=queryset,
+            values=filters.validated_data,
+            with_inactive=can_see_inactive_rooms(self.request.user),
+        )
+
+    @action(detail=False, methods=("get",), url_path="catalog")
+    def catalog(self, request: DRFRequest) -> DRFResponse:
+        """
+        Active rooms for discovery: GET /api/v1/spaces/catalog/.
+
+        The snapshot is kept in Redis for 10 minutes per language and is
+        replaced after any catalog change. Without Redis it is read from the
+        database.
+        """
+        return DRFResponse(get_catalog())
+    @action(
+        detail=False,
+        methods=("get",),
+        url_path="usage-summary",
+        permission_classes=(ExportPermission,),
+    )
+    def usage_summary(self, request: DRFRequest) -> DRFResponse:
+        """
+        Booking counts per room for the last 7 days: GET /api/v1/spaces/usage-summary/.
+
+        Staff with spaces.view_space only. Read from the daily snapshot, or
+        counted from the database when there is no snapshot.
+        """
+        return DRFResponse(get_usage_summary())
 
     @transaction.atomic
     def perform_destroy(self, instance: Space) -> None:
@@ -119,3 +167,83 @@ class SpaceEquipmentViewSet(CatalogViewSet):
         if not can_see_inactive_rooms(self.request.user):
             queryset = queryset.filter(space__is_active=True)
         return queryset
+
+class SpaceExportViewSet(ViewSet):
+    """
+    Room inventory CSV: /api/v1/spaces/exports/.
+
+    POST queues a job (202), GET {job_id}/ shows its status and
+    GET {job_id}/download/ returns the file. A job is kept 15 minutes and
+    only its owner can see it.
+    """
+
+    authentication_classes = (AccountSessionAuthentication,)
+    permission_classes = (ExportPermission,)
+    lookup_value_regex = r"[0-9a-f]{32}"
+
+    @rate_limit(scope="user", limit=5, per="minute", bucket="room-export")
+    def create(self, request: DRFRequest) -> DRFResponse:
+        """Validate the filters, save the job and queue the worker."""
+        filters = SpaceFilterSerializer(data=request.data)
+        filters.is_valid(raise_exception=True)
+        try:
+            job_id = create_export(
+                owner_id=request.user.pk,
+                filters=dict(filters.validated_data),
+                language=translation.get_language(),
+            )
+        except RedisError:
+            logger.exception("Room export could not be saved")
+            raise ServiceUnavailable() from None
+
+        try:
+            export_room_inventory.delay(job_id)
+        except (OperationalError, RedisError):
+            logger.exception("Room export enqueue failed job_id=%s", job_id)
+            try:
+                delete_export(job_id)
+            except RedisError:
+                pass
+            raise ServiceUnavailable() from None
+
+        return DRFResponse(
+            {"job_id": job_id, "status": STATUS_QUEUED},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    def retrieve(self, request: DRFRequest, pk: str) -> DRFResponse:
+        """Status of the job: queued, ready or failed."""
+        job = self.get_job(pk)
+        data: dict[str, Any] = {"job_id": pk, "status": job["status"]}
+        if job["status"] == STATUS_FAILED:
+            data["error"] = job["error"]
+        return DRFResponse(data)
+
+    @action(detail=True, methods=("get",))
+    def download(self, request: DRFRequest, pk: str) -> HttpResponse:
+        """The CSV file, only when the job is ready."""
+        job = self.get_job(pk)
+        if job["status"] == STATUS_QUEUED:
+            raise Conflict(_("The export is not ready yet."), code="export_not_ready")
+        if job["status"] == STATUS_FAILED:
+            raise Conflict(_("The export failed."), code="export_failed")
+
+        response = HttpResponse(job["content"], content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="rooms-{pk}.csv"'
+        return response
+
+    def get_job(self, job_id: str) -> dict[str, Any]:
+        """
+        The job of the current user.
+
+        Another user's job and an expired job both answer 404, so job ids of
+        other people can't be checked.
+        """
+        try:
+            job = get_export(job_id)
+        except RedisError:
+            logger.exception("Room export could not be read job_id=%s", job_id)
+            raise ServiceUnavailable() from None
+        if job is None or job["owner"] != self.request.user.pk:
+            raise NotFound(_("Export not found or expired."), code="export_not_found")
+        return job
