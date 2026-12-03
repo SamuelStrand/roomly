@@ -16,6 +16,7 @@ from django.db.models import (
     TextField,
 )
 from django.utils import timezone as django_timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
 from apps.schedules.models import BlockedPeriod, OpeningHours
@@ -29,12 +30,14 @@ class Booking(AbstractBaseModel):
 
     class Status(TextChoices):
 
-        PENDING = "pending", "Pending"
-        APPROVED = "approved", "Approved"
-        REJECTED = "rejected", "Rejected"
-        CANCELLED = "cancelled", "Cancelled"
-        COMPLETED = "completed", "Completed"
+        PENDING = "pending", _("Pending")
+        APPROVED = "approved", _("Approved")
+        REJECTED = "rejected", _("Rejected")
+        CANCELLED = "cancelled", _("Cancelled")
+        COMPLETED = "completed", _("Completed")
 
+
+    TRANSITION_MESSAGE = _('Status cannot change from "%(old)s" to "%(new)s".')
 
     ACTIVE_STATUSES = (Status.PENDING, Status.APPROVED)
 
@@ -115,7 +118,7 @@ class Booking(AbstractBaseModel):
             CheckConstraint(
                 condition=Q(start_time__lt=F("end_time")),
                 name="booking_start_before_end",
-                violation_error_message="End time must be after start time.",
+                violation_error_message=_("End time must be after start time."),
             ),
         ]
         indexes = [
@@ -132,9 +135,14 @@ class Booking(AbstractBaseModel):
         super().clean()
         errors: dict[str, list[ValidationError]] = {}
 
-        def fail(message: str, code: str, field: str = NON_FIELD_ERRORS) -> None:
+        def fail(
+            message: str,
+            code: str,
+            field: str = NON_FIELD_ERRORS,
+            params: dict[str, object] | None = None,
+        ) -> None:
             errors.setdefault(field, []).append(
-                ValidationError(message, code=code),
+                ValidationError(message, code=code, params=params),
             )
 
         now = django_timezone.now()
@@ -144,19 +152,19 @@ class Booking(AbstractBaseModel):
         is_new = saved is None
 
         if self.purpose and not self.purpose.strip():
-            fail("Purpose is required.", "purpose_required")
+            fail(_("Purpose is required."), "purpose_required")
 
         has_interval = self.start_time is not None and self.end_time is not None
         if has_interval and self.start_time >= self.end_time:
-            fail("End time must be after start time.", "time_order", "end_time")
+            fail(_("End time must be after start time."), "time_order", "end_time")
             has_interval = False
 
         if is_new:
             if self.status != self.Status.PENDING:
-                fail("A new booking must start as pending.", "new_not_pending")
+                fail(_("A new booking must start as pending."), "new_not_pending")
         else:
             if self.user_id != saved.user_id:
-                fail("The applicant cannot be changed.", "applicant_changed")
+                fail(_("The applicant cannot be changed."), "applicant_changed")
 
             details_changed = (
                 self.space_id,
@@ -175,8 +183,10 @@ class Booking(AbstractBaseModel):
             )
             if details_changed and saved.status != self.Status.PENDING:
                 fail(
-                    "Room, purpose and time can only be changed while the "
-                    "booking is pending.",
+                    _(
+                        "Room, purpose and time can only be changed while the "
+                        "booking is pending."
+                    ),
                     "details_locked",
                 )
 
@@ -184,17 +194,19 @@ class Booking(AbstractBaseModel):
                 allowed = self.ALLOWED_TRANSITIONS.get(saved.status, ())
                 if self.status not in allowed:
                     fail(
-                        f"A {saved.get_status_display().lower()} booking "
-                        f"cannot become "
-                        f"{self.get_status_display().lower()}.",
+                        self.TRANSITION_MESSAGE,
                         "forbidden_transition",
+                        params={
+                            "old": self.Status(saved.status).label,
+                            "new": self.Status(self.status).label,
+                        },
                     )
                 elif (
                     self.status == self.Status.COMPLETED
                     and saved.end_time > now
                 ):
                     fail(
-                        "A booking can be completed only after it has ended.",
+                        _("A booking can be completed only after it has ended."),
                         "not_ended",
                     )
 
@@ -203,7 +215,7 @@ class Booking(AbstractBaseModel):
             and not (self.rejection_reason or "").strip()
         ):
             fail(
-                "A rejection reason is required to reject a booking.",
+                _("A rejection reason is required to reject a booking."),
                 "rejection_reason_required",
             )
 
@@ -221,14 +233,14 @@ class Booking(AbstractBaseModel):
             and self.start_time is not None
             and self.start_time <= now
         ):
-            fail("Start time must be in the future.", "start_in_past")
+            fail(_("Start time must be in the future."), "start_in_past")
 
         if (
             (is_new or rescheduled or approving)
             and self.user_id
             and not self.user.is_active
         ):
-            fail("The applicant's account is not active.", "inactive_user")
+            fail(_("The applicant's account is not active."), "inactive_user")
 
         room_changed = not is_new and self.space_id != saved.space_id
         if (
@@ -236,7 +248,7 @@ class Booking(AbstractBaseModel):
             and self.space_id
             and not Space.objects.filter(pk=self.space_id, is_active=True).exists()
         ):
-            fail("The room is not active.", "inactive_space")
+            fail(_("The room is not active."), "inactive_space")
 
         if self.status in self.ACTIVE_STATUSES and has_interval and self.space_id:
             overlaps = (
@@ -251,8 +263,10 @@ class Booking(AbstractBaseModel):
             )
             if overlaps.exists():
                 fail(
-                    "The room already has a pending or approved booking "
-                    "in this interval.",
+                    _(
+                        "The room already has a pending or approved booking "
+                        "in this interval."
+                    ),
                     "overlap",
                 )
 
@@ -260,7 +274,7 @@ class Booking(AbstractBaseModel):
             local_end = django_timezone.localtime(self.end_time)
             if local_start.date() != local_end.date():
                 fail(
-                    "A booking must start and end on the same day.",
+                    _("A booking must start and end on the same day."),
                     "multi_day",
                 )
             elif not OpeningHours.objects.filter(
@@ -270,7 +284,7 @@ class Booking(AbstractBaseModel):
                 closes_at__gte=local_end.time(),
             ).exists():
                 fail(
-                    "The room is closed during this interval.",
+                    _("The room is closed during this interval."),
                     "closed_hours",
                 )
 
@@ -279,7 +293,7 @@ class Booking(AbstractBaseModel):
                 start_time__lt=self.end_time,
                 end_time__gt=self.start_time,
             ).exists():
-                fail("The room is blocked during this interval.", "blocked")
+                fail(_("The room is blocked during this interval."), "blocked")
 
         if errors:
             raise ValidationError(errors)

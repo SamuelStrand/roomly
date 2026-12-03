@@ -1,0 +1,88 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Roomly\n"
+"Language: kk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n!=1);\n"
+
+msgid "Pending"
+msgstr "Қарауды күтуде"
+
+msgid "Approved"
+msgstr "Мақұлданды"
+
+msgid "Rejected"
+msgstr "Қабылданбады"
+
+msgid "Cancelled"
+msgstr "Күші жойылды"
+
+msgid "Completed"
+msgstr "Аяқталды"
+
+#, python-format
+msgid "Status cannot change from \"%(old)s\" to \"%(new)s\"."
+msgstr "«%(old)s» күйін «%(new)s» күйіне өзгерту мүмкін емес."
+
+msgid "End time must be after start time."
+msgstr "Аяқталу уақыты басталу уақытынан кейін болуы керек."
+
+msgid "Purpose is required."
+msgstr "Брондау мақсатын көрсетіңіз."
+
+msgid "A new booking must start as pending."
+msgstr "Жаңа бронь қарауды күту күйінен басталуы керек."
+
+msgid "The applicant cannot be changed."
+msgstr "Өтініш берушіні өзгертуге болмайды."
+
+msgid "Room, purpose and time can only be changed while the booking is pending."
+msgstr "Бөлмені, мақсатты және уақытты бронь қарауды күтіп тұрғанда ғана өзгертуге болады."
+
+msgid "A booking can be completed only after it has ended."
+msgstr "Броньды тек ол аяқталғаннан кейін ғана аяқтауға болады."
+
+msgid "A rejection reason is required to reject a booking."
+msgstr "Броньды қабылдамау үшін бас тарту себебін көрсетіңіз."
+
+msgid "Start time must be in the future."
+msgstr "Басталу уақыты болашақта болуы керек."
+
+msgid "The applicant's account is not active."
+msgstr "Өтініш берушінің тіркелгісі белсенді емес."
+
+msgid "The room is not active."
+msgstr "Бөлме белсенді емес."
+
+msgid "The room already has a pending or approved booking in this interval."
+msgstr "Бұл уақытқа бөлмеде күтудегі немесе мақұлданған бронь бар."
+
+msgid "A booking must start and end on the same day."
+msgstr "Бронь бір күнде басталып, сол күні аяқталуы керек."
+
+msgid "The room is closed during this interval."
+msgstr "Бөлме бұл уақытта жабық."
+
+msgid "The room is blocked during this interval."
+msgstr "Бөлме бұл уақытта бұғатталған."
+
+msgid "Only staff can cancel a booking that has already started."
+msgstr "Басталып кеткен броньды тек қызметкер тоқтата алады."
+
+#, python-format
+msgid "Your booking request for %(room)s on %(period)s (%(purpose)s) has been received."
+msgstr "%(room)s бөлмесіне %(period)s уақытына (%(purpose)s) өтінішіңіз қабылданды."
+
+#, python-format
+msgid "Your booking for %(room)s on %(period)s (%(purpose)s) has been approved."
+msgstr "%(room)s бөлмесінің %(period)s уақытына (%(purpose)s) броні мақұлданды."
+
+#, python-format
+msgid "Your booking for %(room)s on %(period)s (%(purpose)s) has been rejected. Reason: %(reason)s"
+msgstr "%(room)s бөлмесінің %(period)s уақытына (%(purpose)s) броні қабылданбады. Себебі: %(reason)s"
+
+#, python-format
+msgid "Your booking for %(room)s on %(period)s (%(purpose)s) has been cancelled."
+msgstr "%(room)s бөлмесінің %(period)s уақытына (%(purpose)s) броні тоқтатылды."

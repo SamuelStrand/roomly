@@ -116,11 +116,11 @@ def change_status(
     """Approve, reject, cancel or complete through the shared write path."""
     if new_status not in Booking.ALLOWED_TRANSITIONS.get(booking.status, ()):
         raise ValidationError(
-            _("A %(old)s booking cannot become %(new)s."),
+            Booking.TRANSITION_MESSAGE,
             code="forbidden_transition",
             params={
-                "old": booking.get_status_display().lower(),
-                "new": Booking.Status(new_status).label.lower(),
+                "old": Booking.Status(booking.status).label,
+                "new": Booking.Status(new_status).label,
             },
         )
     if new_status == Booking.Status.CANCELLED:
