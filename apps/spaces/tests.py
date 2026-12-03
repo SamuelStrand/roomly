@@ -1,5 +1,6 @@
 import csv
 import io
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
@@ -9,15 +10,22 @@ from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Model
 from django.test import override_settings
+from django.utils import timezone
 from kombu.exceptions import OperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework.test import APITestCase
 
+from apps.bookings.models import Booking
 from apps.schedules.models import OpeningHours
-from apps.spaces import catalog, exports
+from apps.spaces import catalog, exports, usage
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
-from apps.spaces.tasks import export_room_inventory, refresh_catalog_cache
+from apps.spaces.tasks import (
+    build_room_usage_summary,
+    export_room_inventory,
+    refresh_catalog_cache,
+)
 from apps.users.models import CustomUser
+from settings.beat import BEAT_SCHEDULE
 
 PASSWORD = "Room-booking-2026"
 TRANSLATIONS = {"en": "Main building", "ru": "Главный корпус", "kk": "Бас ғимарат"}
@@ -916,3 +924,153 @@ class SpaceExportTests(APITestCase):
         response = self.client.post(EXPORTS_URL, {}, format="json")
         self.assertEqual(response.status_code, 429)
         self.assertIn("Retry-After", response)
+
+USAGE_URL = "/api/v1/spaces/usage-summary/"
+TODAY = date(2026, 12, 10)
+
+
+@override_settings(CACHES=LOCAL_CACHE)
+class UsageSummaryTests(APITestCase):
+    """Daily booking counts: window, statuses, snapshot and API."""
+
+    sign_in = CatalogTests.sign_in
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """An operator, a student who books, and two rooms."""
+        cls.operator = CustomUser.objects.create_user(
+            email="operator@example.com",
+            full_name="Operator",
+            password=PASSWORD,
+            is_staff=True,
+        )
+        cls.operator.user_permissions.add(
+            Permission.objects.get(content_type__app_label="spaces", codename="view_space")
+        )
+        cls.student = CustomUser.objects.create_user(
+            email="student@example.com", full_name="Student", password=PASSWORD
+        )
+        main = Building.objects.create(name="Main")
+        classroom = SpaceType.objects.create(name="Classroom")
+        cls.room = Space.objects.create(
+            building=main, space_type=classroom, name="A", number="101", floor=1, capacity=30
+        )
+        cls.empty_room = Space.objects.create(
+            building=main, space_type=classroom, name="B", number="102", floor=1, capacity=30
+        )
+
+    def setUp(self) -> None:
+        """Empty cache and the clock on TODAY at 07:00 (the Beat time)."""
+        cache.clear()
+        now = timezone.make_aware(datetime.combine(TODAY, time(7)))
+        clock = patch("django.utils.timezone.now", return_value=now)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def book(self, day: date, status: str, hour: int = 10) -> Booking:
+        """A one-hour booking of self.room on a local date."""
+        start = timezone.make_aware(datetime.combine(day, time(hour)))
+        return Booking.objects.create(
+            user=self.student,
+            space=self.room,
+            purpose="Lecture",
+            start_time=start,
+            end_time=start + timedelta(hours=1),
+            status=status,
+        )
+
+    def counts(self, summary: dict[str, Any]) -> dict[int, int]:
+        """Room id -> number of bookings."""
+        return {row["space"]: row["bookings"] for row in summary["rooms"]}
+
+    def test_window_and_statuses(self) -> None:
+        """Approved and completed in the 7 previous dates are counted, the rest not."""
+        self.book(TODAY - timedelta(days=7), Booking.Status.APPROVED, hour=0)  # first day
+        self.book(TODAY - timedelta(days=1), Booking.Status.COMPLETED, hour=23)  # last day
+        self.book(TODAY - timedelta(days=3), Booking.Status.APPROVED)
+        self.book(TODAY - timedelta(days=8), Booking.Status.APPROVED)  # too old
+        self.book(TODAY, Booking.Status.APPROVED, hour=6)  # today isn't complete
+        for excluded in (
+            Booking.Status.PENDING,
+            Booking.Status.REJECTED,
+            Booking.Status.CANCELLED,
+        ):
+            self.book(TODAY - timedelta(days=2), excluded)
+        archived = self.book(TODAY - timedelta(days=2), Booking.Status.APPROVED)
+        Booking.objects.filter(pk=archived.pk).update(deleted_at=timezone.now())
+
+        summary = usage.build_usage_summary()
+
+        self.assertEqual(summary["window"], {"start": "2026-12-03", "end": "2026-12-09"})
+        self.assertEqual(self.counts(summary), {self.room.pk: 3, self.empty_room.pk: 0})
+        self.assertEqual(summary["total_bookings"], 3)
+
+    def test_task_saves_snapshot_once(self) -> None:
+        """The Beat task saves one snapshot. A second run replaces it."""
+        self.book(TODAY - timedelta(days=1), Booking.Status.APPROVED)
+
+        self.assertEqual(build_room_usage_summary(), {"rooms": 2, "bookings": 1})
+        self.book(TODAY - timedelta(days=2), Booking.Status.APPROVED)
+        self.assertEqual(build_room_usage_summary(), {"rooms": 2, "bookings": 2})
+
+        snapshot = cache.get(usage.USAGE_KEY)
+        self.assertEqual(len(snapshot["rooms"]), 2)
+        self.assertEqual(self.counts(snapshot)[self.room.pk], 2)
+
+    def test_api_reads_snapshot(self) -> None:
+        """The API answers from the snapshot and matches the task output."""
+        self.book(TODAY - timedelta(days=1), Booking.Status.APPROVED)
+        build_room_usage_summary()
+        self.sign_in(self.operator)
+
+        with patch.object(usage, "build_usage_summary") as build:
+            response = self.client.get(USAGE_URL)
+
+        build.assert_not_called()
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["source"], "snapshot")
+        self.assertEqual(self.counts(data), {self.room.pk: 1, self.empty_room.pk: 0})
+        self.assertEqual(
+            set(data["rooms"][0]), {"space", "building", "number", "bookings"}
+        )
+
+    def test_api_without_snapshot(self) -> None:
+        """No snapshot or Redis down: the counts come from the database."""
+        self.book(TODAY - timedelta(days=1), Booking.Status.APPROVED)
+        self.sign_in(self.operator)
+
+        response = self.client.get(USAGE_URL)
+        self.assertEqual(response.json()["source"], "database")
+        self.assertEqual(response.json()["total_bookings"], 1)
+
+        with (
+            patch.object(cache, "get", side_effect=RedisConnectionError),
+            patch.object(cache, "set", side_effect=RedisConnectionError),
+            self.assertLogs("apps.spaces.usage", level="WARNING"),
+        ):
+            response = self.client.get(USAGE_URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total_bookings"], 1)
+
+    def test_empty_catalog(self) -> None:
+        """Without rooms the answer is an empty list and 0."""
+        Space.objects.all().delete()
+        self.sign_in(self.operator)
+
+        data = self.client.get(USAGE_URL).json()
+
+        self.assertEqual(data["rooms"], [])
+        self.assertEqual(data["total_bookings"], 0)
+
+    def test_only_operators(self) -> None:
+        """A regular account gets 403."""
+        self.sign_in(self.student)
+        self.assertEqual(self.client.get(USAGE_URL).status_code, 403)
+
+    def test_beat_entry(self) -> None:
+        """The daily Beat entry is active."""
+        self.assertEqual(
+            BEAT_SCHEDULE["build-room-usage-summary"]["task"],
+            build_room_usage_summary.name,
+        )
