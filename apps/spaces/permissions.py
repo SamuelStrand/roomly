@@ -4,8 +4,8 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.request import Request as DRFRequest
 from rest_framework.views import APIView
 
-from apps.users.models import CustomUser
 from apps.spaces.models import Space
+from apps.users.models import CustomUser
 
 MODEL_ACTIONS={
     "POST":"add",

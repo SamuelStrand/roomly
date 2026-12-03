@@ -4,6 +4,7 @@ from django.contrib.auth.models import Permission
 from django.db.models import Model
 from rest_framework.test import APITestCase
 
+from apps.schedules.models import OpeningHours
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
 from apps.users.models import CustomUser
 
@@ -239,3 +240,279 @@ class CatalogTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 405)
+
+ROOM_TRANSLATIONS = {"en": "Lecture hall", "ru": "Лекционный зал", "kk": "Дәрісхана"}
+
+
+class SpaceTests(APITestCase):
+    """CRUD, visibility and permissions of rooms and their equipment links."""
+
+    sign_in = CatalogTests.sign_in
+    get_error_codes = CatalogTests.get_error_codes
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Create accounts, two buildings, a type, equipment and two rooms."""
+        cls.user = CustomUser.objects.create_user(
+            email="student@example.com", full_name="Student", password=PASSWORD
+        )
+        cls.operator = CustomUser.objects.create_user(
+            email="operator@example.com", full_name="Operator", password=PASSWORD
+        )
+        cls.operator.is_staff = True
+        cls.operator.save()
+        cls.operator.user_permissions.set(
+            Permission.objects.filter(
+                content_type__app_label="spaces",
+                codename__regex=r"^(view|add|change|delete)_(space|spaceequipment)$",
+            )
+        )
+        cls.main = Building.objects.create(name="Main", name_ru="Главный")
+        cls.library = Building.objects.create(name="Library")
+        cls.classroom = SpaceType.objects.create(name="Classroom")
+        cls.projector = Equipment.objects.create(name="Projector", name_ru="Проектор")
+        cls.board = Equipment.objects.create(name="Board")
+        cls.room = Space.objects.create(
+            building=cls.main,
+            space_type=cls.classroom,
+            name="Room 101",
+            number="101",
+            floor=1,
+            capacity=30,
+        )
+        cls.closed_room = Space.objects.create(
+            building=cls.library,
+            space_type=cls.classroom,
+            name="Old room",
+            number="1",
+            floor=1,
+            capacity=10,
+            is_active=False,
+        )
+        cls.link = SpaceEquipment.objects.create(space=cls.room, equipment=cls.projector)
+        SpaceEquipment.objects.create(space=cls.closed_room, equipment=cls.board)
+
+    def room_data(self, **values: Any) -> dict[str, Any]:
+        """Input for a new room in the main building."""
+        return {
+            "building": self.main.pk,
+            "space_type": self.classroom.pk,
+            "name_translations": ROOM_TRANSLATIONS,
+            "number": "202",
+            "floor": 2,
+            "capacity": 50,
+            **values,
+        }
+
+    def get_ids(self, url: str, **params: Any) -> list[int]:
+        """Ids on the first page of a list."""
+        response = self.client.get(url, params)
+        self.assertEqual(response.status_code, 200)
+        return [item["id"] for item in response.json()["results"]]
+
+    def test_room_crud(self) -> None:
+        """An operator can create, read, change and delete a room."""
+        self.sign_in(self.operator)
+
+        response = self.client.post("/api/v1/spaces/", self.room_data(), format="json")
+        self.assertEqual(response.status_code, 201)
+        room_id: int = response.json()["id"]
+        detail_url = f"/api/v1/spaces/{room_id}/"
+
+        response = self.client.get(detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["name"], "Lecture hall")
+
+        response = self.client.patch(detail_url, {"capacity": 60}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Space.objects.get(pk=room_id).capacity, 60)
+
+        response = self.client.delete(detail_url)
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Space.objects.filter(pk=room_id).exists())
+
+    def test_room_output(self) -> None:
+        """Names of the room, building and equipment follow the account language."""
+        Space.objects.filter(pk=self.room.pk).update(name_ru="Аудитория 101")
+        self.sign_in(self.user, "ru")
+
+        response = self.client.get(f"/api/v1/spaces/{self.room.pk}/")
+
+        self.assertEqual(
+            response.json(),
+            {
+                "id": self.room.pk,
+                "building": self.main.pk,
+                "building_name": "Главный",
+                "space_type": self.classroom.pk,
+                "space_type_name": "Classroom",
+                "name": "Аудитория 101",
+                "number": "101",
+                "floor": 1,
+                "capacity": 30,
+                "is_active": True,
+                "equipment": [{"id": self.projector.pk, "name": "Проектор"}],
+            },
+        )
+
+    def test_invalid_room(self) -> None:
+        """A duplicate number in one building and a zero capacity are rejected."""
+        self.sign_in(self.operator)
+        cases = (
+            self.room_data(number="101"),
+            self.room_data(capacity=0),
+        )
+        for data in cases:
+            with self.subTest(data=data):
+                response = self.client.post("/api/v1/spaces/", data, format="json")
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(Space.objects.count(), 2)
+
+        response = self.client.post(
+            "/api/v1/spaces/",
+            self.room_data(building=self.library.pk, number="101"),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_filters(self) -> None:
+        """The list filters by building, type, capacity and equipment."""
+        other = Space.objects.create(
+            building=self.library,
+            space_type=self.classroom,
+            name="Reading room",
+            number="2",
+            floor=1,
+            capacity=80,
+        )
+        self.sign_in(self.user)
+        cases = (
+            ({"building": self.main.pk}, [self.room.pk]),
+            ({"building": self.library.pk}, [other.pk]),
+            ({"min_capacity": 50}, [other.pk]),
+            ({"equipment": self.projector.pk}, [self.room.pk]),
+            ({"space_type": self.classroom.pk}, [other.pk, self.room.pk]),
+        )
+        for params, ids in cases:
+            with self.subTest(params=params):
+                self.assertEqual(
+                    sorted(self.get_ids("/api/v1/spaces/", **params)), sorted(ids)
+                )
+
+        response = self.client.get("/api/v1/spaces/", {"min_capacity": "many"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_inactive_rooms(self) -> None:
+        """Regular accounts don't see inactive rooms or their links. Staff do."""
+        self.sign_in(self.user)
+        self.assertEqual(self.get_ids("/api/v1/spaces/"), [self.room.pk])
+        self.assertEqual(
+            self.get_ids("/api/v1/spaces/", is_active="false"), [self.room.pk]
+        )
+        self.assertEqual(
+            self.client.get(f"/api/v1/spaces/{self.closed_room.pk}/").status_code, 404
+        )
+        self.assertEqual(self.get_ids("/api/v1/space-equipment/"), [self.link.pk])
+
+        self.sign_in(self.operator)
+        self.assertEqual(
+            self.get_ids("/api/v1/spaces/", is_active="false"), [self.closed_room.pk]
+        )
+        self.assertEqual(len(self.get_ids("/api/v1/space-equipment/")), 2)
+
+    def test_deactivate(self) -> None:
+        """PATCH is_active=false hides the room from regular accounts."""
+        self.sign_in(self.operator)
+
+        response = self.client.patch(
+            f"/api/v1/spaces/{self.room.pk}/", {"is_active": False}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.sign_in(self.user)
+        self.assertEqual(self.get_ids("/api/v1/spaces/"), [])
+
+    def test_protected_room(self) -> None:
+        """A room with opening hours is kept, DELETE answers 409."""
+        OpeningHours.objects.create(
+            space=self.room, weekday=0, opens_at="09:00", closes_at="18:00"
+        )
+        self.sign_in(self.operator)
+
+        response = self.client.delete(f"/api/v1/spaces/{self.room.pk}/")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.get_error_codes(response), {"detail": "protected"})
+        self.assertTrue(Space.objects.filter(pk=self.room.pk).exists())
+
+    def test_link_crud(self) -> None:
+        """Links can be created, changed and removed. Room and equipment stay."""
+        self.sign_in(self.operator)
+
+        response = self.client.post(
+            "/api/v1/space-equipment/",
+            {"space": self.room.pk, "equipment": self.board.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        link_id: int = response.json()["id"]
+
+        response = self.client.post(
+            "/api/v1/space-equipment/",
+            {"space": self.room.pk, "equipment": self.board.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.get_error_codes(response), {"non_field_errors": ["unique"]})
+
+        response = self.client.patch(
+            f"/api/v1/space-equipment/{self.link.pk}/",
+            {"equipment": self.board.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+        response = self.client.delete(f"/api/v1/space-equipment/{link_id}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(SpaceEquipment.objects.filter(pk=link_id).exists())
+        self.assertTrue(Space.objects.filter(pk=self.room.pk).exists())
+        self.assertTrue(Equipment.objects.filter(pk=self.board.pk).exists())
+
+    def test_invalid_link(self) -> None:
+        """A link to a missing room or equipment is rejected."""
+        self.sign_in(self.operator)
+
+        response = self.client.post(
+            "/api/v1/space-equipment/",
+            {"space": 999, "equipment": self.board.pk},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.get_error_codes(response), {"space": ["does_not_exist"]})
+
+    def test_regular_account(self) -> None:
+        """A regular account can read rooms and links but not change them."""
+        self.sign_in(self.user)
+        responses = (
+            self.client.post("/api/v1/spaces/", self.room_data(), format="json"),
+            self.client.patch(
+                f"/api/v1/spaces/{self.room.pk}/", {"capacity": 1}, format="json"
+            ),
+            self.client.delete(f"/api/v1/spaces/{self.room.pk}/"),
+            self.client.post(
+                "/api/v1/space-equipment/",
+                {"space": self.room.pk, "equipment": self.board.pk},
+                format="json",
+            ),
+            self.client.delete(f"/api/v1/space-equipment/{self.link.pk}/"),
+        )
+        for response in responses:
+            with self.subTest(
+                method=response.request["REQUEST_METHOD"],
+                path=response.request["PATH_INFO"],
+            ):
+                self.assertEqual(response.status_code, 403)
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.capacity, 30)

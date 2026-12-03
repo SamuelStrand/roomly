@@ -1,17 +1,19 @@
 from typing import Any
+
 from rest_framework.serializers import (
-    ModelSerializer,
-    SerializerMethodField,
-    IntegerField,
     BooleanField,
-    Serializer
-    )
-from apps.spaces.locking import save_with_locks
+    IntegerField,
+    ModelSerializer,
+    Serializer,
+    SerializerMethodField,
+)
+
 from apps.abstracts.translations import (
     TranslatedFieldsSerializerMixin,
-    get_translated_value
+    get_translated_value,
 )
-from apps.spaces.models import Building, Equipment, SpaceType,Space,SpaceEquipment
+from apps.spaces.locking import save_with_locks
+from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
 
 
 class CatalogSerializer(TranslatedFieldsSerializerMixin,ModelSerializer):
@@ -50,7 +52,8 @@ class SpaceSerializer(TranslatedFieldsSerializerMixin,ModelSerializer):
 
     class Meta:
         """Meta data of the serializer"""
-        model=SpaceTypefields=(
+        model=Space
+        fields=(
             "id",
             "building",
             "building_name",
