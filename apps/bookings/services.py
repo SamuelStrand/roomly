@@ -1,13 +1,17 @@
 """Actor rules and writes shared by the booking entry points."""
 
+from datetime import datetime
 from typing import Any
 
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import PermissionDenied
 
+from apps.abstracts.translations import get_translation_field_name
 from apps.bookings.models import Booking
 from apps.spaces.locking import save_with_locks
+from apps.spaces.models import Space
 from apps.users.models import CustomUser
 
 
@@ -54,3 +58,51 @@ def archive_booking(booking: Booking, user: CustomUser) -> None:
         booking.status = Booking.Status.CANCELLED
     booking.deleted_at = timezone.now()
     save_with_locks(booking)
+
+
+def change_status(
+    booking: Booking,
+    new_status: str,
+    user: CustomUser,
+    reason: dict[str, str] | None = None,
+) -> Booking:
+    """Approve, reject, cancel or complete through the shared write path."""
+    if new_status not in Booking.ALLOWED_TRANSITIONS.get(booking.status, ()):
+        raise ValidationError(
+            _("A %(old)s booking cannot become %(new)s."),
+            code="forbidden_transition",
+            params={
+                "old": booking.get_status_display().lower(),
+                "new": Booking.Status(new_status).label.lower(),
+            },
+        )
+    if new_status == Booking.Status.CANCELLED:
+        check_can_cancel(booking, user)
+    booking.status = new_status
+    if new_status in (Booking.Status.APPROVED, Booking.Status.REJECTED):
+        booking.reviewed_by = user
+        booking.reviewed_at = timezone.now()
+    for language, text in (reason or {}).items():
+        setattr(
+            booking,
+            get_translation_field_name("rejection_reason", language),
+            text,
+        )
+    save_with_locks(booking)
+    return booking
+
+
+def blocking_codes(
+    user: CustomUser, space: Space, start: datetime, end: datetime
+) -> list[str]:
+    """Preview what would block a new booking; nothing is locked or saved."""
+    draft = Booking(
+        user=user, space=space, purpose="-", start_time=start, end_time=end
+    )
+    try:
+        draft.clean()
+    except ValidationError as error:
+        return sorted(
+            {item.code for items in error.error_dict.values() for item in items}
+        )
+    return []

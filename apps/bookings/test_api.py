@@ -1,6 +1,8 @@
 from datetime import timedelta
+from uuid import uuid4
 
 from django.contrib.auth.models import Permission
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -23,6 +25,10 @@ class BookingApiFixture(RoomFixture):
 
     def setUp(self) -> None:
         super().setUp()
+        # Rate counters live in Redis and user ids repeat between runs.
+        quota = override_settings(RATE_KEY_PREFIX=f"test:{uuid4().hex}")
+        quota.enable()
+        self.addCleanup(quota.disable)
         self.owner = self.account("owner@example.com")
         self.other = self.account("other@example.com")
         self.viewer = self.account("viewer@example.com", "view_booking")
