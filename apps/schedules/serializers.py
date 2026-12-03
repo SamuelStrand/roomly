@@ -1,0 +1,88 @@
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers
+
+from apps.abstracts.translations import TranslatedFieldsSerializerMixin
+from apps.schedules.models import BlockedPeriod, OpeningHours
+from apps.spaces.locking import save_with_locks
+
+
+class ScheduleSerializer(serializers.ModelSerializer):
+    """Provide shared serialization logic for schedule-related models."""
+
+    def create(self, validated_data):
+        """Create a schedule instance and save it with the required locks."""
+        instance = self.Meta.model(**validated_data)
+        save_with_locks(instance)
+        return instance
+
+    def update(self, instance, validated_data):
+        """Update a schedule instance and save changes with the required locks."""
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        save_with_locks(instance)
+        return instance
+
+
+class OpeningHoursSerializer(ScheduleSerializer):
+    """Serialize opening hours, including the human-readable weekday label."""
+
+    weekday_label = serializers.CharField(source="get_weekday_display", read_only=True)
+
+    class Meta:
+        model = OpeningHours
+        fields = ("id", "space", "weekday", "weekday_label", "opens_at", "closes_at")
+        validators = []
+
+
+class HoursFilter(serializers.Serializer):
+    """Validate optional filters for retrieving opening hours."""
+
+    space = serializers.IntegerField(min_value=1, required=False)
+    weekday = serializers.ChoiceField(choices=OpeningHours.Weekday.choices, required=False)
+    
+    
+class AwareDateTimeField(serializers.DateTimeField):
+    """Require an explicit timex=zone offset in datetime input."""
+    
+    default_error_messages = {
+        "offset_required": _("Include a time zome offset."),
+    }
+    
+    def enforce_timezone(self, value):
+        """Reject naive datetime values without timezone information."""
+        
+        if timezone.is_naive(value):
+            self.fail("offset_required")
+            
+        return super().enforce_timezone(value)
+    
+    
+class BlockedPeriodSerializer(TranslatedFieldsSerializerMixin, ScheduleSerializer):
+    """Serialize blocked periods and their translated reasons."""
+    
+    start_time = AwareDateTimeField()
+    end_time = AwareDateTimeField()
+    
+    class Meta:
+        """Configure the blocked-period API representation."""
+        
+        model = BlockedPeriod
+        fields = (
+            "id",
+            "space",
+            "start_time",
+            "end_time",
+            "reason",
+        ) 
+        translated_fields = ("reason",)
+        
+        
+class BlockFilter(serializers.Serializer):
+    """Validate optional filters for blocked-period lists."""
+    
+    space = serializers.IntegerField(
+        min_value=1,
+        required=False,
+    )
+    date = serializers.DateField(required=False)
