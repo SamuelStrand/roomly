@@ -7,7 +7,6 @@ from rest_framework.viewsets import ModelViewSet
 
 from apps.spaces.catalog import get_catalog
 from apps.spaces.locking import lock_for_write
-
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
 from apps.spaces.permissions import CatalogPermission, can_see_inactive_rooms
 from apps.spaces.serializers import (
