@@ -5,12 +5,11 @@ from rest_framework.decorators import action
 from rest_framework.response import Response as DRFResponse
 from rest_framework.request import Request as DRFRequest
 from rest_framework.viewsets import ModelViewSet
-from rest_framework.status import (
-    HTTP_202_ACCEPTED,
-    HTTP_429_TOO_MANY_REQUESTS,
-)
+from rest_framework.status import HTTP_202_ACCEPTED
+
 
 from apps.api.exceptions import ServiceUnavailable
+from apps.api.rate_limit import rate_limit
 from apps.users.authentication import AccountSessionAuthentication
 from apps.notifications.permissions import NotificationPermission
 from apps.notifications.serializers import NotificationSerializer
@@ -50,6 +49,13 @@ class NotificationViewSet(ModelViewSet):
 
         return DRFResponse({"updated": count})
 
+    @action(detail=False, methods=["post"], url_path="digest")
+    @rate_limit(
+        scope="user",
+        limit=2,
+        per="minute",
+        bucket="notification-digest",
+    )   
     def digest(self, request: DRFRequest) -> DRFResponse:
         """Accept digest requests after the queue accepts them."""
         try:
