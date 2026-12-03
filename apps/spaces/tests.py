@@ -1,18 +1,22 @@
+import csv
+import io
 from typing import Any
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Model
 from django.test import override_settings
+from kombu.exceptions import OperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework.test import APITestCase
 
 from apps.schedules.models import OpeningHours
-from apps.spaces import catalog
+from apps.spaces import catalog, exports
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
-from apps.spaces.tasks import refresh_catalog_cache
+from apps.spaces.tasks import export_room_inventory, refresh_catalog_cache
 from apps.users.models import CustomUser
 
 PASSWORD = "Room-booking-2026"
@@ -678,3 +682,237 @@ class CatalogCacheTests(APITestCase):
             data = self.get_catalog()
 
         self.assertEqual([room["id"] for room in data], [self.room.pk])
+
+EXPORTS_URL = "/api/v1/spaces/exports/"
+
+
+@override_settings(CACHES=LOCAL_CACHE)
+class SpaceExportTests(APITestCase):
+    """Room inventory CSV: access, worker output, ownership, expiry and errors."""
+
+    sign_in = CatalogTests.sign_in
+    get_error_codes = CatalogTests.get_error_codes
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Two catalog operators, a regular account and three rooms."""
+        view_space = Permission.objects.get(
+            content_type__app_label="spaces", codename="view_space"
+        )
+        cls.operator = CustomUser.objects.create_user(
+            email="operator@example.com",
+            full_name="Operator",
+            password=PASSWORD,
+            is_staff=True,
+        )
+        cls.other_operator = CustomUser.objects.create_user(
+            email="other@example.com",
+            full_name="Other operator",
+            password=PASSWORD,
+            is_staff=True,
+        )
+        cls.operator.user_permissions.add(view_space)
+        cls.other_operator.user_permissions.add(view_space)
+        cls.user = CustomUser.objects.create_user(
+            email="student@example.com", full_name="Student", password=PASSWORD
+        )
+
+        main = Building.objects.create(name="Main", name_ru="Главный")
+        classroom = SpaceType.objects.create(name="Classroom", name_ru="Аудитория")
+        cls.projector = Equipment.objects.create(name="Projector", name_ru="Проектор")
+        cls.big = Space.objects.create(
+            building=main,
+            space_type=classroom,
+            name="=SUM(A1)",
+            number="101",
+            floor=1,
+            capacity=40,
+        )
+        SpaceEquipment.objects.create(space=cls.big, equipment=cls.projector)
+        Space.objects.create(
+            building=main,
+            space_type=classroom,
+            name="Small room",
+            number="102",
+            floor=1,
+            capacity=10,
+        )
+        Space.objects.create(
+            building=main,
+            space_type=classroom,
+            name="Closed hall",
+            number="103",
+            floor=-1,
+            capacity=80,
+            is_active=False,
+        )
+
+    def setUp(self) -> None:
+        """Empty cache and own rate-limit keys for every test."""
+        cache.clear()
+        rate_keys = override_settings(RATE_KEY_PREFIX=f"test:{uuid4().hex}")
+        rate_keys.enable()
+        self.addCleanup(rate_keys.disable)
+
+    def request_export(self, data: dict[str, Any] | None = None) -> str:
+        """POST an export, check 202 and return the job id."""
+        with patch.object(export_room_inventory, "delay") as delay:
+            response = self.client.post(EXPORTS_URL, data or {}, format="json")
+        self.assertEqual(response.status_code, 202, response.content)
+        job_id: str = response.json()["job_id"]
+        delay.assert_called_once_with(job_id)
+        self.assertEqual(response.json()["status"], "queued")
+        return job_id
+
+    def download(self, job_id: str) -> list[list[str]]:
+        """GET the ready file and parse it."""
+        response = self.client.get(f"{EXPORTS_URL}{job_id}/download/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        text = response.content.decode("utf-8-sig")
+        return list(csv.reader(io.StringIO(text)))
+
+    def test_only_operators(self) -> None:
+        """Anonymous and regular accounts can't request an export."""
+        response = self.client.post(EXPORTS_URL, {}, format="json")
+        self.assertEqual(response.status_code, 403)
+
+        self.sign_in(self.user)
+        response = self.client.post(EXPORTS_URL, {}, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_export_flow(self) -> None:
+        """202, queued, the worker builds the file, ready, filtered CSV."""
+        self.sign_in(self.operator)
+        job_id = self.request_export({"min_capacity": 20})
+
+        response = self.client.get(f"{EXPORTS_URL}{job_id}/")
+        self.assertEqual(response.json(), {"job_id": job_id, "status": "queued"})
+
+        export_room_inventory(job_id)
+
+        response = self.client.get(f"{EXPORTS_URL}{job_id}/")
+        self.assertEqual(response.json(), {"job_id": job_id, "status": "ready"})
+        rows = self.download(job_id)
+        self.assertEqual(
+            rows[0],
+            ["Building", "Number", "Name", "Type", "Floor", "Capacity", "Active", "Equipment"],
+        )
+        self.assertEqual(
+            rows[1:],
+            [
+                ["Main", "101", "'=SUM(A1)", "Classroom", "1", "40", "Yes", "Projector"],
+                ["Main", "103", "Closed hall", "Classroom", "-1", "80", "No", ""],
+            ],
+        )
+
+    def test_filters_and_language(self) -> None:
+        """is_active and equipment filters, names in the requester's language."""
+        self.sign_in(self.operator, "ru")
+        job_id = self.request_export({"is_active": True, "equipment": self.projector.pk})
+        export_room_inventory(job_id)
+
+        rows = self.download(job_id)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][0], "Главный")
+        self.assertEqual(rows[1][3], "Аудитория")
+        self.assertEqual(rows[1][7], "Проектор")
+
+    def test_invalid_filter(self) -> None:
+        """Unsupported values are rejected before a job is created."""
+        self.sign_in(self.operator)
+        response = self.client.post(EXPORTS_URL, {"min_capacity": 0}, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.get_error_codes(response), {"min_capacity": ["min_value"]})
+
+    def test_other_user_cannot_see_job(self) -> None:
+        """Another operator gets 404 for status and download."""
+        self.sign_in(self.operator)
+        job_id = self.request_export()
+        export_room_inventory(job_id)
+
+        self.sign_in(self.other_operator)
+        for url in (f"{EXPORTS_URL}{job_id}/", f"{EXPORTS_URL}{job_id}/download/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(
+                    response.json()["errors"]["detail"]["code"], "export_not_found"
+                )
+
+    def test_not_ready(self) -> None:
+        """A queued job can't be downloaded yet."""
+        self.sign_in(self.operator)
+        job_id = self.request_export()
+
+        response = self.client.get(f"{EXPORTS_URL}{job_id}/download/")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["errors"]["detail"]["code"], "export_not_ready")
+
+    def test_job_expires(self) -> None:
+        """The job is saved for 15 minutes, after that it is 404."""
+        self.sign_in(self.operator)
+        with patch.object(cache, "set", wraps=cache.set) as cache_set:
+            job_id = self.request_export()
+        self.assertEqual(cache_set.call_args.kwargs["timeout"], 15 * 60)
+
+        cache.delete(exports.export_key(job_id))  # what Redis does after 15 minutes
+        response = self.client.get(f"{EXPORTS_URL}{job_id}/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_requester_checked_again(self) -> None:
+        """Permission removed before the worker runs: the job fails."""
+        self.sign_in(self.operator)
+        job_id = self.request_export()
+        self.operator.user_permissions.clear()
+
+        export_room_inventory(job_id)
+
+        self.operator.user_permissions.add(
+            Permission.objects.get(content_type__app_label="spaces", codename="view_space")
+        )
+        response = self.client.get(f"{EXPORTS_URL}{job_id}/")
+        self.assertEqual(
+            response.json(), {"job_id": job_id, "status": "failed", "error": "forbidden"}
+        )
+        response = self.client.get(f"{EXPORTS_URL}{job_id}/download/")
+        self.assertEqual(response.json()["errors"]["detail"]["code"], "export_failed")
+
+    def test_queue_failure(self) -> None:
+        """Broker down: 503 and no job is left."""
+        self.sign_in(self.operator)
+        with (
+            patch.object(export_room_inventory, "delay", side_effect=OperationalError),
+            patch("apps.spaces.views.delete_export", wraps=exports.delete_export) as delete,
+            self.assertLogs("apps.spaces.views", level="ERROR"),
+        ):
+            response = self.client.post(EXPORTS_URL, {}, format="json")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["errors"]["detail"]["code"], "service_unavailable")
+        job_id = delete.call_args.args[0]
+        self.assertIsNone(exports.get_export(job_id))
+
+    def test_redis_unavailable(self) -> None:
+        """Redis down while reading the status: 503."""
+        self.sign_in(self.operator)
+        job_id = self.request_export()
+
+        with (
+            patch.object(cache, "get", side_effect=RedisConnectionError),
+            self.assertLogs("apps.spaces.views", level="ERROR"),
+        ):
+            response = self.client.get(f"{EXPORTS_URL}{job_id}/")
+
+        self.assertEqual(response.status_code, 503)
+
+    def test_rate_limit(self) -> None:
+        """Five exports per minute per user, the sixth is 429."""
+        self.sign_in(self.operator)
+        for _ in range(5):
+            self.request_export()
+
+        response = self.client.post(EXPORTS_URL, {}, format="json")
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("Retry-After", response)

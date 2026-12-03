@@ -12,10 +12,11 @@ from apps.schedules.views import (
 )
 from apps.spaces.views import (
     BuildingViewSet,
-    SpaceTypeViewSet,
     EquipmentViewSet,
-    SpaceViewSet,
     SpaceEquipmentViewSet,
+    SpaceExportViewSet,
+    SpaceTypeViewSet,
+    SpaceViewSet,
 )
 from apps.users.views import CustomUserViewSet
 
@@ -68,6 +69,11 @@ router.register(
     basename="equipment"
 )
 router.register(
+    prefix="spaces/exports",
+    viewset=SpaceExportViewSet,
+    basename="space-export",
+)
+router.register(
     prefix="spaces",
     viewset=SpaceViewSet,
     basename="space",
@@ -77,6 +83,7 @@ router.register(
     viewset=SpaceEquipmentViewSet,
     basename="space-equipment",
 )
+
 
 urlpatterns = [
     path("auth/", include("apps.users.urls")),
