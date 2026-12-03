@@ -60,3 +60,13 @@ def can_see_inactive_rooms(user:CustomUser)->bool:
         model=Space,
         action="view",
     )
+
+class ExportPermission(BasePermission):
+    """Room exports: active staff with spaces.view_space, or a superuser."""
+
+    message = _("You do not have permission to export rooms.")
+
+    def has_permission(self, request: DRFRequest, view: APIView) -> bool:
+        """The same rule as for seeing inactive rooms."""
+        user: CustomUser = request.user
+        return user.is_authenticated and user.is_active and can_see_inactive_rooms(user)
