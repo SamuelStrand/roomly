@@ -1,21 +1,29 @@
 from datetime import date, datetime, time, timedelta
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.response import Response
+from rest_framework.viewsets import ModelViewSet, ViewSet
 
 from apps.api.exceptions import Conflict
 from apps.bookings.models import Booking
 from apps.schedules.models import BlockedPeriod, OpeningHours
-from apps.schedules.permissions import SchedulePermission
+from apps.schedules.permissions import (
+    SchedulePermission,
+    TimetablePermission,
+    visible_timetable_rooms,
+)
 from apps.schedules.serializers import (
     BlockedPeriodSerializer,
     BlockFilter,
     HoursFilter,
     OpeningHoursSerializer,
+    TimetableWindow,
 )
+from apps.schedules.timetable import get_timetable
 from apps.spaces.locking import lock_for_write
 
 
@@ -111,3 +119,27 @@ class BlockedPeriodViewSet(ModelViewSet):
         """Lock the affected room and physically delete the block."""
         lock_for_write(instance)
         self.queryset.filter(pk=instance.pk).delete()
+        
+
+class TimetableViewSet(ViewSet):
+    """Provide read-only access to room timetables."""
+
+    permission_classes = (TimetablePermission,)
+
+    def get_room(self, request, space_id):
+        """Retrieve a room visible to the user and check object permissions."""
+        room = get_object_or_404(
+            visible_timetable_rooms(request.user),
+            pk=space_id,
+        )
+        self.check_object_permissions(request, room)
+        return room
+
+    def retrieve(self, request, space_id):
+        """Return the timetable for a room and the requested date range."""
+        room = self.get_room(request, space_id)
+        window = TimetableWindow(data=request.query_params)
+        window.is_valid(raise_exception=True)
+        return Response(
+            get_timetable(room.pk, **window.validated_data)
+        )

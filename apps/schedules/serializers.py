@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -6,6 +8,10 @@ from apps.abstracts.translations import TranslatedFieldsSerializerMixin
 from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.spaces.locking import save_with_locks
 
+
+MIN_TIMETABLE_DAYS = 1
+MAX_TIMETABLE_DAYS = 14
+DEFAULT_TIMETABLE_DAYS = 7
 
 class ScheduleSerializer(serializers.ModelSerializer):
     """Provide shared serialization logic for schedule-related models."""
@@ -95,3 +101,14 @@ class BlockFilter(serializers.Serializer):
 
     space = serializers.IntegerField(min_value=1, required=False)
     date = serializers.DateField(required=False)
+    
+
+class TimetableWindow(serializers.Serializer):
+    """Validate the date range requested for a room timetable."""
+
+    start = serializers.DateField(default=timezone.localdate)
+    days = serializers.IntegerField(
+        min_value=MIN_TIMETABLE_DAYS,
+        max_value=MAX_TIMETABLE_DAYS,
+        default=DEFAULT_TIMETABLE_DAYS,
+    )
