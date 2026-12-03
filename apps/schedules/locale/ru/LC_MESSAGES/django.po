@@ -1,0 +1,139 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Roomly Schedules\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Room and day"
+msgstr "Комната и день"
+
+msgid "Opening hours"
+msgstr "Часы работы"
+
+msgid "Record information"
+msgstr "Информация о записи"
+
+msgid "Opening hours cannot be deleted."
+msgstr "Часы работы нельзя удалить."
+
+msgid "Room"
+msgstr "Комната"
+
+msgid "Unavailable interval"
+msgstr "Период недоступности"
+
+msgid "Reason"
+msgstr "Причина"
+
+msgid "The selection changed. Reload and try again."
+msgstr "Выбранные записи изменились. Обновите страницу и попробуйте снова."
+
+msgid "Schedules"
+msgstr "Расписания"
+
+msgid "Monday"
+msgstr "Понедельник"
+
+msgid "Tuesday"
+msgstr "Вторник"
+
+msgid "Wednesday"
+msgstr "Среда"
+
+msgid "Thursday"
+msgstr "Четверг"
+
+msgid "Friday"
+msgstr "Пятница"
+
+msgid "Saturday"
+msgstr "Суббота"
+
+msgid "Sunday"
+msgstr "Воскресенье"
+
+msgid "Weekday"
+msgstr "День недели"
+
+msgid "Opens at"
+msgstr "Открывается в"
+
+msgid "Closes at"
+msgstr "Закрывается в"
+
+msgid "Closing time must be later than opening time."
+msgstr "Время закрытия должно быть позже времени открытия."
+
+msgid "The room cannot be changed for an existing opening-hours record."
+msgstr "В существующей записи часов работы нельзя менять комнату."
+
+msgid "The weekday cannot be changed for an existing opening-hours record."
+msgstr "В существующей записи часов работы нельзя менять день недели."
+
+msgid "The proposed opening hours conflict with an active booking."
+msgstr "Новые часы работы конфликтуют с активным бронированием."
+
+msgid "Start time"
+msgstr "Время начала"
+
+msgid "End time"
+msgstr "Время окончания"
+
+msgid "Reason (English)"
+msgstr "Причина (английский)"
+
+msgid "Reason (Russian)"
+msgstr "Причина (русский)"
+
+msgid "Reason (Kazakh)"
+msgstr "Причина (казахский)"
+
+msgid "Blocked period"
+msgstr "Период блокировки"
+
+msgid "Blocked periods"
+msgstr "Периоды блокировки"
+
+msgid "End time must be later than start time."
+msgstr "Время окончания должно быть позже времени начала."
+
+msgid "Reason cannot be blank."
+msgstr "Укажите причину."
+
+msgid "This blocked period overlaps an active booking."
+msgstr "Период блокировки пересекается с активным бронированием."
+
+msgid "You do not have permission to access this schedule."
+msgstr "У вас нет доступа к этому расписанию."
+
+msgid "You do not have permission to access this timetable."
+msgstr "У вас нет доступа к расписанию этой комнаты."
+
+msgid "Include a time zone offset."
+msgstr "Укажите смещение часового пояса."
+
+msgid "The date is outside the supported range."
+msgstr "Дата находится за пределами допустимого диапазона."
+
+#, python-format
+msgid "Timetable for room %(room)s"
+msgstr "Расписание комнаты %(room)s"
+
+msgid "Closed"
+msgstr "Закрыто"
+
+#, python-format
+msgid "Blocked: %(start)s – %(end)s"
+msgstr "Недоступно: %(start)s – %(end)s"
+
+msgid "Active rooms without weekly opening hours"
+msgstr "Активные комнаты без часов работы"
+
+#, python-format
+msgid "Rooms without weekly opening hours on %(date)s:"
+msgstr "Комнаты без часов работы на дату %(date)s:"
+
+msgid "These opening hours are used by an active booking."
+msgstr "Эти часы работы нужны для активного бронирования."
