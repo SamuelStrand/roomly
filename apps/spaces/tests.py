@@ -7,10 +7,11 @@ from uuid import uuid4
 
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
+from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Model
 from django.test import override_settings
-from django.utils import timezone
+from django.utils import timezone, translation
 from kombu.exceptions import OperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework.test import APITestCase
@@ -1073,4 +1074,98 @@ class UsageSummaryTests(APITestCase):
         self.assertEqual(
             BEAT_SCHEDULE["build-room-usage-summary"]["task"],
             build_room_usage_summary.name,
+        )
+
+@override_settings(CACHES=LOCAL_CACHE)
+class SpacesTranslationTests(APITestCase):
+    """Labels, messages, export headers and demo data in EN, RU and KK."""
+
+    sign_in = CatalogTests.sign_in
+
+    def test_model_labels(self) -> None:
+        """Model and field names follow the active language."""
+        expected = {"en": ("Space", "Capacity"), "ru": ("Помещение", "Вместимость")}
+        expected["kk"] = ("Бөлме", "Сыйымдылығы")
+        for language, (model_name, field_name) in expected.items():
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual(str(Space._meta.verbose_name), model_name)
+                self.assertEqual(
+                    str(Space._meta.get_field("capacity").verbose_name), field_name
+                )
+
+    def test_demo_data(self) -> None:
+        """The seed command can run twice and gives real names in three languages."""
+        call_command("seed_spaces", stdout=io.StringIO())
+        call_command("seed_spaces", stdout=io.StringIO())
+
+        self.assertEqual(Space.objects.count(), 4)
+        self.assertEqual(SpaceEquipment.objects.count(), 7)
+        room = Space.objects.get(building__name="Main building", number="101")
+        self.assertEqual(
+            (room.name, room.name_ru, room.name_kk),
+            ("Big lecture hall", "Большая аудитория", "Үлкен дәріс залы"),
+        )
+
+    def test_catalog_and_numbers_in_each_language(self) -> None:
+        """The cached catalog is per language, ids and numbers stay the same."""
+        call_command("seed_spaces", stdout=io.StringIO())
+        user = CustomUser.objects.create_user(
+            email="student@example.com", full_name="Student", password=PASSWORD
+        )
+        snapshots: dict[str, list[dict[str, Any]]] = {}
+        for language in ("en", "ru", "kk"):
+            self.sign_in(user, language)
+            snapshots[language] = self.client.get(CATALOG_URL).json()
+
+        room = {language: rooms[0] for language, rooms in snapshots.items()}
+        self.assertEqual(
+            {language: item["building"]["name"] for language, item in room.items()},
+            {"en": "Library", "ru": "Библиотека", "kk": "Кітапхана"},
+        )
+        self.assertEqual(len({(item["id"], item["number"]) for item in room.values()}), 1)
+
+    def test_validation_message(self) -> None:
+        """A duplicate room number is explained in the user's language."""
+        call_command("seed_spaces", stdout=io.StringIO())
+        operator = CustomUser.objects.create_superuser(
+            email="admin@example.com", full_name="Admin", password=PASSWORD
+        )
+        room = Space.objects.get(number="101")
+        self.sign_in(operator, "kk")
+
+        response = self.client.post(
+            "/api/v1/spaces/",
+            {
+                "building": room.building_id,
+                "space_type": room.space_type_id,
+                "name_translations": {"en": "Copy", "ru": "Копия", "kk": "Көшірме"},
+                "number": "101",
+                "floor": 1,
+                "capacity": 5,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Бұл ғимаратта осындай нөмірлі бөлме бар", str(response.json()))
+
+    def test_export_headers(self) -> None:
+        """CSV column names are translated."""
+        call_command("seed_spaces", stdout=io.StringIO())
+        with translation.override("kk"):
+            content = exports.build_inventory_csv({})
+
+        header = next(csv.reader(io.StringIO(content.lstrip("\ufeff"))))
+        self.assertEqual(
+            header,
+            [
+                "Ғимарат",
+                "Нөмір",
+                "Атауы",
+                "Түрі",
+                "Қабат",
+                "Сыйымдылығы",
+                "Белсенді",
+                "Жабдық",
+            ],
         )
