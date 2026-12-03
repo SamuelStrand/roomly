@@ -1,15 +1,15 @@
 import logging
-from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException
 from datetime import timedelta
-from kombu.exceptions import OperationalError
+from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException
 
 from celery import shared_task
-from django.core.mail import send_mail, get_connection
+from django.core.mail import get_connection, send_mail
 from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
+from kombu.exceptions import OperationalError
 
 from apps.abstracts.translations import get_translated_value
 from apps.notifications.models import Notification
@@ -27,6 +27,7 @@ RETRY_BATCH_SIZE = 100
 
 DIGEST_SIZE = 20
 
+
 def due_deliveries(now):
     """Select due work, including expired claims that need terminal cleanup."""
     state = Notification.DeliveryState
@@ -35,10 +36,13 @@ def due_deliveries(now):
     failed = Q(delivery_state=state.FAILED, next_attempt_at__lte=now)
     expired = Q(delivery_state=state.SENDING, claimed_until__lte=now)
     return Notification.objects.filter(deleted_at__isnull=True).filter(
-            ((pending | failed) & Q(attempt_count__lt=MAX_ATTEMPTS)) | expired
+        ((pending | failed) & Q(attempt_count__lt=MAX_ATTEMPTS)) | expired
     )
 
-def send_notice_email(adress:str, subject: str, introduction: str, content: str) -> None:
+
+def send_notice_email(
+    adress: str, subject: str, introduction: str, content: str
+) -> None:
     """Render plaintext body and send one message."""
     body = render_to_string(
         "notifications/email.txt",
@@ -46,7 +50,10 @@ def send_notice_email(adress:str, subject: str, introduction: str, content: str)
     )
 
     sent = send_mail(
-        subject, body, None, [adress],
+        subject,
+        body,
+        None,
+        [adress],
         connection=get_connection(timeout=EMAIL_TIMEOUT_SECONDS),
     )
 
@@ -63,6 +70,7 @@ def is_transient_email_error(exc: Exception) -> bool:
 
     return isinstance(exc, OSError) and not isinstance(exc, SMTPException)
 
+
 @shared_task
 def deliver_notification_email(notification_id: int) -> str:
     """Send a notification email and save the result."""
@@ -71,9 +79,9 @@ def deliver_notification_email(notification_id: int) -> str:
 
     with transaction.atomic():
         now = timezone.now()
-        notice = due_deliveries(now).select_for_update().filter(
-            pk=notification_id
-        ).first()
+        notice = (
+            due_deliveries(now).select_for_update().filter(pk=notification_id).first()
+        )
 
         if notice is None:
             return "skipped"
@@ -82,19 +90,29 @@ def deliver_notification_email(notification_id: int) -> str:
             notice.delivery_state = state.FAILED
             notice.next_attempt_at = None
             notice.claimed_until = None
-            notice.save(update_fields=(
-                "delivery_state", "next_attempt_at", "claimed_until", "updated_at",
-            ))
+            notice.save(
+                update_fields=(
+                    "delivery_state",
+                    "next_attempt_at",
+                    "claimed_until",
+                    "updated_at",
+                )
+            )
             return "failed"
 
         notice.attempt_count += 1
         notice.delivery_state = state.SENDING
         notice.claimed_until = now + CLAIM_DURATION
         notice.next_attempt_at = None
-        notice.save(update_fields=(
-            "attempt_count", "delivery_state", "claimed_until", 
-            "next_attempt_at", "updated_at",
-        ))
+        notice.save(
+            update_fields=(
+                "attempt_count",
+                "delivery_state",
+                "claimed_until",
+                "next_attempt_at",
+                "updated_at",
+            )
+        )
 
     claim = Notification.objects.filter(
         pk=notice.pk,
@@ -105,9 +123,7 @@ def deliver_notification_email(notification_id: int) -> str:
     now = timezone.now()
 
     if not claim.filter(
-        deleted_at__isnull=True,
-        recipient__is_active=True,
-        claimed_until__gt=now
+        deleted_at__isnull=True, recipient__is_active=True, claimed_until__gt=now
     ).exists():
         claim.filter(claimed_until__gt=now).update(
             delivery_state=state.FAILED,
@@ -122,7 +138,7 @@ def deliver_notification_email(notification_id: int) -> str:
                 notice.recipient.email,
                 _("Roomly booking notice"),
                 _("You have a new booking notification."),
-                get_translated_value(notice, "message")
+                get_translated_value(notice, "message"),
             )
     except (SMTPException, OSError) as exc:
         now = timezone.now()
@@ -140,7 +156,9 @@ def deliver_notification_email(notification_id: int) -> str:
 
         logger.warning(
             "event=notification_email_failed notification_id=%s attempt=%s error_type=%s",
-            notice.pk, notice.attempt_count, type(exc).__name__,
+            notice.pk,
+            notice.attempt_count,
+            type(exc).__name__,
         )
 
         return "retryable" if next_attempt_at else "failed"
@@ -156,6 +174,7 @@ def deliver_notification_email(notification_id: int) -> str:
         return "sent"
 
     return "claim_expired"
+
 
 @shared_task
 def retry_pending_deliveries() -> dict[str, int]:
@@ -193,6 +212,7 @@ def retry_pending_deliveries() -> dict[str, int]:
     logger.info("event=notification_retry_sweep counts=%s", result)
 
     return result
+
 
 @shared_task(bind=True)
 def send_unread_digest(self, user_id: int) -> str:
@@ -232,10 +252,7 @@ def send_unread_digest(self, user_id: int) -> str:
             recipient.email,
             _("Roomly unread notifications"),
             _("Your latest unread booking notifications:"),
-            "\n\n".join(
-                get_translated_value(notice, "message")
-                for notice in notices
-            ),
+            "\n\n".join(get_translated_value(notice, "message") for notice in notices),
         )
 
     logger.info(

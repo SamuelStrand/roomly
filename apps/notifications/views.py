@@ -1,26 +1,26 @@
-from kombu.exceptions import OperationalError
-from django.utils import timezone
 from django.db.models import QuerySet
+from django.utils import timezone
+from kombu.exceptions import OperationalError
 from rest_framework.decorators import action
-from rest_framework.response import Response as DRFResponse
 from rest_framework.request import Request as DRFRequest
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.response import Response as DRFResponse
 from rest_framework.status import HTTP_202_ACCEPTED
-
+from rest_framework.viewsets import ModelViewSet
 
 from apps.api.exceptions import ServiceUnavailable
 from apps.api.rate_limit import rate_limit
-from apps.users.authentication import AccountSessionAuthentication
+from apps.notifications.models import Notification
 from apps.notifications.permissions import NotificationPermission
 from apps.notifications.serializers import NotificationSerializer
-from apps.notifications.models import Notification
 from apps.notifications.tasks import send_unread_digest
+from apps.users.authentication import AccountSessionAuthentication
+
 
 class NotificationViewSet(ModelViewSet):
     """Serve authenticated recipients inbox."""
 
-    authentication_classes = (AccountSessionAuthentication, )
-    permission_classes = (NotificationPermission, )
+    authentication_classes = (AccountSessionAuthentication,)
+    permission_classes = (NotificationPermission,)
     serializer_class = NotificationSerializer
     http_method_names = ("get", "post", "patch", "delete", "head", "options")
     lookup_value_regex = r"[0-9]+"
@@ -42,9 +42,10 @@ class NotificationViewSet(ModelViewSet):
     def mark_all_read(self, request: DRFRequest) -> DRFResponse:
         """Mark all users unread notifications as read."""
 
-        count = self.get_queryset().filter(is_read=False).update(
-            is_read=True,
-            updated_at=timezone.now()
+        count = (
+            self.get_queryset()
+            .filter(is_read=False)
+            .update(is_read=True, updated_at=timezone.now())
         )
 
         return DRFResponse({"updated": count})
@@ -55,14 +56,14 @@ class NotificationViewSet(ModelViewSet):
         limit=2,
         per="minute",
         bucket="notification-digest",
-    )   
+    )
     def digest(self, request: DRFRequest) -> DRFResponse:
         """Accept digest requests after the queue accepts them."""
         try:
             result = send_unread_digest.delay(request.user.pk)
         except OperationalError:
             raise ServiceUnavailable() from None
-        
+
         return DRFResponse(
             {"request_id": result.id},
             status=HTTP_202_ACCEPTED,

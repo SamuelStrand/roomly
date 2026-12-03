@@ -5,9 +5,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import HttpRequest
-
 from django.utils.translation import gettext, ngettext
-
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
@@ -58,7 +56,7 @@ class NotificationAdmin(ModelAdmin):
         "attempt_count",
         "next_attempt_at",
         "claimed_until",
-        "sent_at"
+        "sent_at",
     )
     actions = ("mark_as_read",)
 
@@ -76,17 +74,13 @@ class NotificationAdmin(ModelAdmin):
                 ),
             },
         ),
-
         (
             _("Read status"),
             {
-               "classes": ("tab",),
-                "fields": (
-                    "is_read",
-                ), 
+                "classes": ("tab",),
+                "fields": ("is_read",),
             },
         ),
-
         (
             _("Delivery"),
             {
@@ -97,11 +91,10 @@ class NotificationAdmin(ModelAdmin):
                     "attempt_count",
                     "next_attempt_at",
                     "claimed_until",
-                    "sent_at"
-                )
-            }
+                    "sent_at",
+                ),
+            },
         ),
-        
         (
             _("Dates"),
             {
@@ -131,7 +124,6 @@ class NotificationAdmin(ModelAdmin):
         ),
     )
 
-
     def get_fieldsets(
         self,
         request: HttpRequest,
@@ -143,9 +135,9 @@ class NotificationAdmin(ModelAdmin):
         return self.fieldsets
 
     def get_readonly_fields(
-            self,
-            request: HttpRequest,
-            obj: Notification | None = None,
+        self,
+        request: HttpRequest,
+        obj: Notification | None = None,
     ) -> tuple[str, ...]:
         """Protect notification details after creation."""
 
@@ -167,15 +159,12 @@ class NotificationAdmin(ModelAdmin):
             obj.save(update_fields=("is_read", "updated_at"))
         else:
             record_notification(obj)
-     
-    @admin.display(
-        description=_("Recipient email"),
-        ordering="recipient__email"
-    )
+
+    @admin.display(description=_("Recipient email"), ordering="recipient__email")
     def recipient_email(self, obj: Notification) -> str:
-        "Show the notification recipient email. "
+        "Show the notification recipient email."
         return obj.recipient.email
-    
+
     @admin.display(description=_("Read status"), ordering="is_read")
     def read_display(self, obj: Notification) -> str:
         if obj.is_read:
@@ -192,22 +181,21 @@ class NotificationAdmin(ModelAdmin):
             return f"{message[:77]}..."
 
         return message
-    
 
     @admin.action(
         description=_("Mark selected unread notification as read."),
         permissions=["change"],
     )
     def mark_as_read(
-        self, 
+        self,
         request: HttpRequest,
-        queryset: QuerySet[Notification], 
-    ) -> None:  
+        queryset: QuerySet[Notification],
+    ) -> None:
         """Mark selected unread notices as read."""
 
         if not self.has_change_permission(request):
             raise PermissionDenied
-        
+
         count = queryset.filter(is_read=False).update(is_read=True)
 
         self.message_user(
@@ -216,10 +204,11 @@ class NotificationAdmin(ModelAdmin):
                 "Marked %(count)d notification as read.",
                 "Marked %(count)d notifications as read.",
                 count,
-            ) % {"count": count},
+            )
+            % {"count": count},
             level=messages.SUCCESS,
         )
-    
+
     def has_delete_permission(
         self,
         request: HttpRequest,
