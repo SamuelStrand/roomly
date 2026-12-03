@@ -1,11 +1,18 @@
 from typing import Any
+from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
+from django.core.cache import cache
+from django.db import transaction
 from django.db.models import Model
+from django.test import override_settings
+from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework.test import APITestCase
 
 from apps.schedules.models import OpeningHours
+from apps.spaces import catalog
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
+from apps.spaces.tasks import refresh_catalog_cache
 from apps.users.models import CustomUser
 
 PASSWORD = "Room-booking-2026"
@@ -516,3 +523,158 @@ class SpaceTests(APITestCase):
                 self.assertEqual(response.status_code, 403)
         self.room.refresh_from_db()
         self.assertEqual(self.room.capacity, 30)
+
+CATALOG_URL = "/api/v1/spaces/catalog/"
+LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+@override_settings(CACHES=LOCAL_CACHE)
+class CatalogCacheTests(APITestCase):
+    """The cached room catalog: hits, languages, invalidation and Redis errors."""
+
+    sign_in = CatalogTests.sign_in
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Create an account, a building, a type, equipment and two rooms."""
+        cls.user = CustomUser.objects.create_user(
+            email="student@example.com", full_name="Student", password=PASSWORD
+        )
+        cls.main = Building.objects.create(name="Main", name_ru="Главный")
+        cls.classroom = SpaceType.objects.create(name="Classroom", name_ru="Аудитория")
+        cls.projector = Equipment.objects.create(name="Projector", name_ru="Проектор")
+        cls.room = Space.objects.create(
+            building=cls.main,
+            space_type=cls.classroom,
+            name="Room 101",
+            name_ru="Комната 101",
+            number="101",
+            floor=1,
+            capacity=30,
+        )
+        SpaceEquipment.objects.create(space=cls.room, equipment=cls.projector)
+        Space.objects.create(
+            building=cls.main,
+            space_type=cls.classroom,
+            name="Old room",
+            number="1",
+            floor=1,
+            capacity=10,
+            is_active=False,
+        )
+
+    def setUp(self) -> None:
+        """Start every test with an empty cache."""
+        cache.clear()
+
+    def get_catalog(self) -> list[dict[str, Any]]:
+        """GET the catalog and check the status."""
+        response = self.client.get(CATALOG_URL)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_snapshot(self) -> None:
+        """Only active rooms, localized names and no staff fields."""
+        self.sign_in(self.user, "ru")
+
+        self.assertEqual(
+            self.get_catalog(),
+            [
+                {
+                    "id": self.room.pk,
+                    "name": "Комната 101",
+                    "number": "101",
+                    "floor": 1,
+                    "capacity": 30,
+                    "building": {"id": self.main.pk, "name": "Главный"},
+                    "space_type": {"id": self.classroom.pk, "name": "Аудитория"},
+                    "equipment": [{"id": self.projector.pk, "name": "Проектор"}],
+                }
+            ],
+        )
+
+    def test_cache_hit(self) -> None:
+        """The second read comes from the cache, the database is read once."""
+        self.sign_in(self.user)
+
+        with patch.object(catalog, "build_catalog", wraps=catalog.build_catalog) as build:
+            first = self.get_catalog()
+            second = self.get_catalog()
+
+        self.assertEqual(first, second)
+        self.assertEqual(build.call_count, 1)
+
+    def test_languages_are_cached_apart(self) -> None:
+        """Each language has its own snapshot."""
+        names: dict[str, str] = {}
+        for language in ("ru", "en"):
+            self.sign_in(self.user, language)
+            names[language] = self.get_catalog()[0]["name"]
+
+        self.assertEqual(names, {"ru": "Комната 101", "en": "Room 101"})
+
+    def test_change_refreshes_snapshot(self) -> None:
+        """After a committed change the new room is visible and a refresh is queued."""
+        self.sign_in(self.user)
+        self.assertEqual(len(self.get_catalog()), 1)
+
+        with (
+            patch.object(refresh_catalog_cache, "delay") as delay,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            Space.objects.create(
+                building=self.main,
+                space_type=self.classroom,
+                name="Room 102",
+                number="102",
+                floor=1,
+                capacity=20,
+            )
+
+        self.assertEqual(len(self.get_catalog()), 2)
+        delay.assert_called_once_with(cache.get(catalog.CATALOG_GENERATION_KEY))
+
+    def test_rollback_keeps_cache(self) -> None:
+        """A rolled-back write doesn't change the generation or queue a task."""
+        self.sign_in(self.user)
+        self.get_catalog()
+        generation = cache.get(catalog.CATALOG_GENERATION_KEY)
+
+        with (
+            patch.object(refresh_catalog_cache, "delay") as delay,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            try:
+                with transaction.atomic():
+                    Space.objects.filter(pk=self.room.pk).first().save()
+                    raise RuntimeError("rollback")
+            except RuntimeError:
+                pass
+
+        self.assertEqual(cache.get(catalog.CATALOG_GENERATION_KEY), generation)
+        delay.assert_not_called()
+
+    def test_refresh_task(self) -> None:
+        """The task fills all languages, an outdated task does nothing."""
+        old_generation = catalog.new_generation()
+        generation = catalog.new_generation()
+
+        refresh_catalog_cache(old_generation)
+        self.assertIsNone(cache.get(catalog.catalog_key(old_generation, "en")))
+
+        refresh_catalog_cache(generation)
+        for language in ("en", "ru", "kk"):
+            with self.subTest(language=language):
+                self.assertIsNotNone(cache.get(catalog.catalog_key(generation, language)))
+
+    def test_redis_unavailable(self) -> None:
+        """Without Redis the catalog is read from the database."""
+        self.sign_in(self.user)
+
+        with (
+            patch.object(cache, "get", side_effect=RedisConnectionError),
+            self.assertLogs("apps.spaces.catalog", level="WARNING"),
+        ):
+            data = self.get_catalog()
+
+        self.assertEqual([room["id"] for room in data], [self.room.pk])

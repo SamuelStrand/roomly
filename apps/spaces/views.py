@@ -1,7 +1,11 @@
 from django.db import transaction
 from django.db.models import Model, QuerySet
+from rest_framework.decorators import action
+from rest_framework.request import Request as DRFRequest
+from rest_framework.response import Response as DRFResponse
 from rest_framework.viewsets import ModelViewSet
 
+from apps.spaces.catalog import get_catalog
 from apps.spaces.locking import lock_for_write
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
 from apps.spaces.permissions import CatalogPermission, can_see_inactive_rooms
@@ -87,6 +91,17 @@ class SpaceViewSet(CatalogViewSet):
         if "is_active" in values and can_see_inactive_rooms(self.request.user):
             queryset = queryset.filter(is_active=values["is_active"])
         return queryset
+
+    @action(detail=False, methods=("get",), url_path="catalog")
+    def catalog(self, request: DRFRequest) -> DRFResponse:
+        """
+        Active rooms for discovery: GET /api/v1/spaces/catalog/.
+
+        The snapshot is kept in Redis for 10 minutes per language and is
+        replaced after any catalog change. Without Redis it is read from the
+        database.
+        """
+        return DRFResponse(get_catalog())
 
     @transaction.atomic
     def perform_destroy(self, instance: Space) -> None:
