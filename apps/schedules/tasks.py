@@ -1,12 +1,26 @@
+from datetime import date
+
 from celery import shared_task
+from celery.utils.log import get_task_logger
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.mail import send_mail
 from django.utils import timezone, translation
+from django.utils.translation import gettext as _
+from redis.exceptions import RedisError
 
 from apps.abstracts.translations import get_language_codes
-from apps.schedules.timetable import get_timetable
+from apps.schedules.models import OpeningHours
+from apps.schedules.permissions import staff_can, visible_timetable_rooms
+from apps.schedules.timetable import build_timetable, get_timetable
 from apps.spaces.models import Space
+from apps.users.language import get_preferred_language
 
 
 DEFAULT_TIMETABLE_DAYS = 7
+
+logger = get_task_logger(__name__)
 
 
 @shared_task
@@ -25,3 +39,54 @@ def refresh_room_timetable(space_id, generation):
                 DEFAULT_TIMETABLE_DAYS,
                 expected_generation=generation,
             )
+            
+def send_once(key, subject, body, email, timeout):
+    """Send an email only once within the specified cache timeout."""
+    
+    if not cache.add(key, True, timeout=timeout):
+        return False
+    try:
+        count = send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [email])
+        if count != 1:
+            raise OSError("Email backend did not accept the message.")
+    except OSError:
+        cache.delete(key)
+        raise
+    return True
+
+
+@shared_task(
+    autoretry_for=(OSError, RedisError),
+    retry_backoff=True, retry_backoff_max=30, max_retries=3,
+)
+def send_timetable_copy(user_id, space_id, start, days, request_id):
+    """Generate a room timetable and send it to an authorized staff member."""
+    
+    user = get_user_model().objects.filter(pk=user_id).first()
+    if not user or not user.email or not staff_can(user, OpeningHours, "view"):
+        logger.info("Timetable email skipped request_id=%s", request_id)
+        return
+    room = visible_timetable_rooms(user).filter(pk=space_id).first()
+    if room is None:
+        logger.info("Timetable email room missing request_id=%s", request_id)
+        return
+
+    with translation.override(get_preferred_language(user)):
+        data = build_timetable(space_id, date.fromisoformat(start), days)
+        subject = _("Timetable for room %(room)s") % {"room": room.number}
+        lines = []
+        for day in data["days"]:
+            opening = day["opening"]
+            hours = _("Closed")
+            if opening:
+                hours = f"{opening['opens_at']} – {opening['closes_at']}"
+            lines.append(f"{day['date']} ({day['weekday_label']}): {hours}")
+            for block in day["blocked_periods"]:
+                lines.append(_("Blocked: %(start)s – %(end)s") % {
+                    "start": block["start_time"], "end": block["end_time"],
+                })
+        sent = send_once(
+            f"schedules:email:{request_id}", subject, "\n".join(lines),
+            user.email, timeout=24 * 60 * 60,
+        )
+        logger.info("Timetable email result request_id=%s sent=%s", request_id, sent)
