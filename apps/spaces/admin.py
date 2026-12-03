@@ -3,6 +3,7 @@ from django.db.models import QuerySet
 from django.forms import ModelForm
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpRequest
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
 from apps.abstracts.translations import TranslatedFieldsFormMixin
@@ -29,7 +30,7 @@ class CatalogAdmin(ModelAdmin):
     readonly_fields = TIMESTAMP_FIELDS
     fieldsets = (
         (None, {"fields": ("name","name_ru","name_kk")}),
-        ("Dates", {"fields": TIMESTAMP_FIELDS}),
+        (_("Dates"), {"fields": TIMESTAMP_FIELDS}),
     )
 
     def has_delete_permission(
@@ -102,15 +103,15 @@ class SpaceAdmin(ModelAdmin):
         OpeningHoursInline,
     )
     fieldsets = (
-        ("Location", {"fields": ("building", "number", "floor")}),
-        ("Room", {"fields": ("name","name_ru","name_kk","space_type", "capacity", "is_active")}),
-        ("Dates", {"fields": TIMESTAMP_FIELDS}),
+        (_("Location"), {"fields": ("building", "number", "floor")}),
+        (_("Room"), {"fields": ("name","name_ru","name_kk","space_type", "capacity", "is_active")}),
+        (_("Dates"), {"fields": TIMESTAMP_FIELDS}),
     )
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[Space]:
         return super().get_queryset(request).prefetch_related("equipment")
 
-    @admin.display(description="Equipment")
+    @admin.display(description=_("Equipment"))
     def equipment_list(self, obj: Space) -> str:
         return ", ".join(item.name for item in obj.equipment.all()) or "-"
 

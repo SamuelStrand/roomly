@@ -13,6 +13,7 @@ from django.db.models import (
     UniqueConstraint,
 )
 from django.utils.translation import gettext_lazy as _
+
 from apps.abstracts.models import AbstractBaseModel
 
 NAME_MAX_LENGTH = 100
@@ -23,7 +24,7 @@ class Building(AbstractBaseModel):
     """University building that contains rooms"""
 
     name = CharField(
-        verbose_name="Name",
+        verbose_name=_("Name"),
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
@@ -41,8 +42,8 @@ class Building(AbstractBaseModel):
     )
 
     class Meta:
-        verbose_name = "Building"
-        verbose_name_plural = "Buildings"
+        verbose_name = _("Building")
+        verbose_name_plural = _("Buildings")
         ordering = ("name",)
 
     def __str__(self) -> str:
@@ -53,7 +54,7 @@ class SpaceType(AbstractBaseModel):
     """Kind of room"""
 
     name = CharField(
-        verbose_name="Name",
+        verbose_name=_("Name"),
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
@@ -71,8 +72,8 @@ class SpaceType(AbstractBaseModel):
     )
 
     class Meta:
-        verbose_name = "Space type"
-        verbose_name_plural = "Space types"
+        verbose_name = _("Space type")
+        verbose_name_plural = _("Space types")
         ordering = ("name",)
 
     def __str__(self) -> str:
@@ -83,7 +84,7 @@ class Equipment(AbstractBaseModel):
     """Equipment item that can be installed in rooms"""
 
     name = CharField(
-        verbose_name="Name",
+        verbose_name=_("Name"),
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
@@ -101,8 +102,8 @@ class Equipment(AbstractBaseModel):
     )
 
     class Meta:
-        verbose_name = "Equipment"
-        verbose_name_plural = "Equipment"
+        verbose_name = _("Equipment")
+        verbose_name_plural = _("Equipment")
         ordering = ("name",)
 
     def __str__(self) -> str:
@@ -114,18 +115,18 @@ class Space(AbstractBaseModel):
 
     building = ForeignKey(
         to=Building,
-        verbose_name="Building",
+        verbose_name=_("Building"),
         on_delete=PROTECT,
         related_name="spaces",
     )
     space_type = ForeignKey(
         to=SpaceType,
-        verbose_name="Space type",
+        verbose_name=_("Space type"),
         on_delete=PROTECT,
         related_name="spaces",
     )
     name = CharField(
-        verbose_name="Name",
+        verbose_name=_("Name"),
         max_length=NAME_MAX_LENGTH,
     )
     name_ru=CharField(
@@ -141,42 +142,42 @@ class Space(AbstractBaseModel):
             default="",
         )
     number = CharField(
-        verbose_name="Number",
+        verbose_name=_("Number"),
         max_length=NUMBER_MAX_LENGTH,
     )
     floor = IntegerField(
-        verbose_name="Floor",
+        verbose_name=_("Floor"),
     )
     capacity = PositiveIntegerField(
-        verbose_name="Capacity",
+        verbose_name=_("Capacity"),
         validators=[MinValueValidator(1)],
     )
     is_active = BooleanField(
-        verbose_name="Is active",
+        verbose_name=_("Is active"),
         default=True,
     )
     equipment = ManyToManyField(
         to=Equipment,
-        verbose_name="Equipment",
+        verbose_name=_("Equipment"),
         through="SpaceEquipment",
         related_name="spaces",
         blank=True,
     )
 
     class Meta:
-        verbose_name = "Space"
-        verbose_name_plural = "Spaces"
+        verbose_name = _("Space")
+        verbose_name_plural = _("Spaces")
         ordering = ("number",)
         constraints = [
             CheckConstraint(
                 condition=Q(capacity__gt=0),
                 name="space_capacity_positive",
-                violation_error_message="Capacity must be greater than 0",
+                violation_error_message=_("Capacity must be greater than 0"),
             ),
             UniqueConstraint(
                 fields=("building", "number"),
                 name="space_unique_building_number",
-                violation_error_message=(
+                violation_error_message=_(
                     "This building already has a room with this number"
                 ),
             ),
@@ -191,25 +192,25 @@ class SpaceEquipment(AbstractBaseModel):
 
     space = ForeignKey(
         to=Space,
-        verbose_name="Space",
+        verbose_name=_("Space"),
         on_delete=CASCADE,
         related_name="equipment_links",
     )
     equipment = ForeignKey(
         to=Equipment,
-        verbose_name="Equipment",
+        verbose_name=_("Equipment"),
         on_delete=PROTECT,
         related_name="space_links",
     )
 
     class Meta:
-        verbose_name = "Space equipment"
-        verbose_name_plural = "Space equipment"
+        verbose_name = _("Space equipment")
+        verbose_name_plural = _("Space equipment")
         constraints = [
             UniqueConstraint(
                 fields=("space", "equipment"),
                 name="space_equipment_unique_pair",
-                violation_error_message=(
+                violation_error_message=_(
                     "This equipment is already linked to the room"
                 ),
             ),
