@@ -1,20 +1,21 @@
 from django.db.models import DateTimeField, Model
 from django.utils import timezone as django_timezone
+from django.utils.translation import gettext_lazy as _
 
 
 class AbstractBaseModel(Model):
     """Keep timestamps while leaving marked rows visible to queries."""
 
     created_at = DateTimeField(
-        verbose_name="Created at",
+        verbose_name=_("Created at"),
         auto_now_add=True,
     )
     updated_at = DateTimeField(
-        verbose_name="Updated at",
+        verbose_name=_("Updated at"),
         auto_now=True,
     )
     deleted_at = DateTimeField(
-        verbose_name="Deleted at",
+        verbose_name=_("Deleted at"),
         null=True,
         blank=True,
     )

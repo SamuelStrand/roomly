@@ -1,31 +1,47 @@
 from typing import Any
 
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import HttpRequest
+from django.utils.translation import gettext, ngettext
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
+from apps.abstracts.translations import (
+    TranslatedFieldsFormMixin,
+    get_translated_value,
+)
 from apps.notifications.models import Notification
+from apps.notifications.services import record_notification
 
 Fieldsets = tuple[tuple[str, dict[str, Any]], ...]
+
+
+class NotificationAdminForm(TranslatedFieldsFormMixin, forms.ModelForm):
+    """Ask for all three texts when operators add a notice."""
+
+    translated_fields = ("message",)
 
 
 @admin.register(Notification)
 class NotificationAdmin(ModelAdmin):
     """Notification model admin configuration class."""
 
+    form = NotificationAdminForm
     list_display = (
         "id",
         "recipient_email",
         "booking",
         "short_message",
-        "is_read",
+        "read_display",
+        "delivery_state",
         "created_at",
     )
     list_display_links = ("id",)
     list_filter = ("is_read", "recipient")
-    search_fields = ("message", "recipient__email")
+    search_fields = ("message", "message_ru", "message_kk", "recipient__email")
     autocomplete_fields = ("recipient", "booking")
     list_select_related = ("recipient", "booking")
     ordering = ("-created_at",)
@@ -35,34 +51,52 @@ class NotificationAdmin(ModelAdmin):
         "created_at",
         "updated_at",
         "deleted_at",
+        "event_key",
+        "delivery_state",
+        "attempt_count",
+        "next_attempt_at",
+        "claimed_until",
+        "sent_at",
     )
     actions = ("mark_as_read",)
 
     fieldsets: Fieldsets = (
         (
-            "Notification",
+            _("Notification"),
             {
                 "classes": ("tab",),
                 "fields": (
                     "recipient",
                     "booking",
                     "message",
+                    "message_ru",
+                    "message_kk",
                 ),
             },
         ),
-
         (
-            "Read status",
+            _("Read status"),
             {
-               "classes": ("tab",),
-                "fields": (
-                    "is_read",
-                ), 
+                "classes": ("tab",),
+                "fields": ("is_read",),
             },
         ),
-        
         (
-            "Dates",
+            _("Delivery"),
+            {
+                "classes": ("tab",),
+                "fields": (
+                    "event_key",
+                    "delivery_state",
+                    "attempt_count",
+                    "next_attempt_at",
+                    "claimed_until",
+                    "sent_at",
+                ),
+            },
+        ),
+        (
+            _("Dates"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -76,18 +110,19 @@ class NotificationAdmin(ModelAdmin):
 
     add_fieldsets: Fieldsets = (
         (
-            "Notification",
+            _("Notification"),
             {
                 "classes": ("tab",),
                 "fields": (
                     "recipient",
                     "booking",
                     "message",
+                    "message_ru",
+                    "message_kk",
                 ),
             },
         ),
     )
-
 
     def get_fieldsets(
         self,
@@ -100,9 +135,9 @@ class NotificationAdmin(ModelAdmin):
         return self.fieldsets
 
     def get_readonly_fields(
-            self,
-            request: HttpRequest,
-            obj: Notification | None = None,
+        self,
+        request: HttpRequest,
+        obj: Notification | None = None,
     ) -> tuple[str, ...]:
         """Protect notification details after creation."""
 
@@ -113,51 +148,67 @@ class NotificationAdmin(ModelAdmin):
                 "recipient",
                 "booking",
                 "message",
+                "message_ru",
+                "message_kk",
             )
         return fields
-    
-    @admin.display(
-        description="Recipient email", 
-        ordering="recipient__email"
-    )
+
+    def save_model(self, request, obj, form, change) -> None:
+        """Use shared add path and update only editable fields."""
+        if change:
+            obj.save(update_fields=("is_read", "updated_at"))
+        else:
+            record_notification(obj)
+
+    @admin.display(description=_("Recipient email"), ordering="recipient__email")
     def recipient_email(self, obj: Notification) -> str:
-        "Show the notification recipient email. "
+        "Show the notification recipient email."
         return obj.recipient.email
-    
-    @admin.display(description="Message")
+
+    @admin.display(description=_("Read status"), ordering="is_read")
+    def read_display(self, obj: Notification) -> str:
+        if obj.is_read:
+            return gettext("Read")
+        return gettext("Unread")
+
+    @admin.display(description=_("Message"))
     def short_message(self, obj: Notification) -> str:
         """Show shortened notification message."""
 
-        message = obj.message.strip()
+        message = get_translated_value(obj, "message").strip()
 
         if len(message) > 80:
             return f"{message[:77]}..."
 
         return message
-    
 
     @admin.action(
-        description="Mark selected unread notification as read.", 
+        description=_("Mark selected unread notification as read."),
         permissions=["change"],
     )
     def mark_as_read(
-        self, 
+        self,
         request: HttpRequest,
-        queryset: QuerySet[Notification], 
-    ) -> None:  
-        """Mark selected unread notification as read."""
+        queryset: QuerySet[Notification],
+    ) -> None:
+        """Mark selected unread notices as read."""
 
         if not self.has_change_permission(request):
             raise PermissionDenied
-        
+
         count = queryset.filter(is_read=False).update(is_read=True)
 
         self.message_user(
             request,
-            f"Marked {count} notification(s) as read.",
+            ngettext(
+                "Marked %(count)d notification as read.",
+                "Marked %(count)d notifications as read.",
+                count,
+            )
+            % {"count": count},
             level=messages.SUCCESS,
         )
-    
+
     def has_delete_permission(
         self,
         request: HttpRequest,

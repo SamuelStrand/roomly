@@ -1,0 +1,4 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate trimmed %}
+Hello, {{ full_name }}. Your Roomly account is ready.
+Use your email address to sign in.
+{% endblocktranslate %}{% endautoescape %}

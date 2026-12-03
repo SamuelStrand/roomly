@@ -1,4 +1,3 @@
-
 from typing import Any
 
 from django.contrib import admin, messages
@@ -7,16 +6,20 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import QuerySet
+from django.forms import ModelForm
 from django.http import HttpRequest
+from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
 from unfold.forms import AdminPasswordChangeForm
 
 from apps.users.forms import CustomUserChangeForm, CustomUserCreationForm
+from apps.users.language import invalidate_preferred_language_on_commit
 from apps.users.models import CustomUser
 
-Fieldsets = tuple[tuple[str, dict[str, Any]], ...]
+Fieldsets = tuple[tuple[str | Promise, dict[str, Any]], ...]
 
 
 def can_view_users(request: HttpRequest) -> bool:
@@ -70,7 +73,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
 
     fieldsets: Fieldsets = (
         (
-            "Profile",
+            _("Profile"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -80,12 +83,13 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                     "phone",
                     "identity_number",
                     "role",
+                    "preferred_language",
                 ),
             },
         ),
-        ("Password", {"classes": ("tab",), "fields": ("password",)}),
+        (_("Password"), {"classes": ("tab",), "fields": ("password",)}),
         (
-            "Permissions",
+            _("Permissions"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -98,7 +102,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
             },
         ),
         (
-            "Dates",
+            _("Dates"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -112,7 +116,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     )
     add_fieldsets: Fieldsets = (
         (
-            "Profile",
+            _("Profile"),
             {
                 "classes": ("wide", "tab"),
                 "fields": (
@@ -121,13 +125,14 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                     "phone",
                     "identity_number",
                     "role",
+                    "preferred_language",
                     "password1",
                     "password2",
                 ),
             },
         ),
         (
-            "Permissions",
+            _("Permissions"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -142,7 +147,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     )
     view_fieldsets: Fieldsets = (
         (
-            "Profile",
+            _("Profile"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -152,12 +157,13 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                     "phone",
                     "identity_number",
                     "role",
+                    "preferred_language",
                     "is_active",
                 ),
             },
         ),
         (
-            "Dates",
+            _("Dates"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -181,6 +187,18 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         if obj is None:
             return self.add_fieldsets
         return self.fieldsets
+
+    def save_model(
+        self,
+        request: HttpRequest,
+        obj: CustomUser,
+        form: ModelForm,
+        change: bool,
+    ) -> None:
+        """Invalidate the preference cache after an Admin language edit."""
+        super().save_model(request, obj, form, change)
+        if "preferred_language" in form.changed_data:
+            invalidate_preferred_language_on_commit(obj)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Require a superuser even if add permission was granted directly."""
@@ -208,7 +226,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         return False
 
     @display(
-        description="Role",
+        description=_("Role"),
         ordering="role",
         label={
             CustomUser.Role.STUDENT: "info",
@@ -223,7 +241,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
 
     @admin.display(
         boolean=True,
-        description="Marked deleted",
+        description=_("Marked deleted"),
         ordering="deleted_at",
     )
     def is_deleted(self, obj: CustomUser) -> bool:
@@ -231,7 +249,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         return obj.deleted_at is not None
 
     @admin.action(
-        description="Mark selected users as deleted",
+        description=_("Mark selected users as deleted"),
         permissions=["change"],
     )
     def mark_as_deleted(
@@ -247,7 +265,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         with transaction.atomic(using=queryset.db):
             for user in queryset.filter(deleted_at__isnull=True):
                 user.delete(using=queryset.db)
-                self.log_change(request, user, "Marked as deleted.")
+                self.log_change(request, user, _("Marked as deleted."))
                 marked_count += 1
 
         message = ngettext(

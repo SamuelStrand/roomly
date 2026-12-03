@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
@@ -11,6 +12,7 @@ from django.db.models import (
     EmailField,
     TextChoices,
 )
+from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
 
@@ -27,13 +29,13 @@ class CustomUserManager(BaseUserManager):
         """Validate required values and build an unsaved user."""
         if not email or not email.strip():
             raise ValidationError(
-                "The email must not be empty.",
+                _("The email must not be empty."),
                 code="email_empty",
             )
 
         if not full_name or not full_name.strip():
             raise ValidationError(
-                "The full name must not be empty.",
+                _("The full name must not be empty."),
                 code="full_name_empty",
             )
 
@@ -72,8 +74,9 @@ class CustomUserManager(BaseUserManager):
             kwargs.setdefault(flag, True)
             if kwargs[flag] is not True:
                 raise ValidationError(
-                    f"A superuser must have {flag}=True.",
+                    _("A superuser must have %(flag)s=True."),
                     code=f"invalid_{flag}",
+                    params={"flag": flag},
                 )
 
         return self.create_user(email, full_name, password, **kwargs)
@@ -88,51 +91,58 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, AbstractBaseModel):
     PHONE_MAX_LENGTH = 30
     IDENTITY_NUMBER_MAX_LENGTH = 50
     ROLE_MAX_LENGTH = 20
+    LANGUAGE_CODE_MAX_LENGTH = 2
 
     class Role(TextChoices):
         """Describe a user's university role, independently of permissions."""
 
-        STUDENT = "student", "Student"
-        TEACHER = "teacher", "Teacher"
-        HEADMAN = "headman", "Headman"
-        MODERATOR = "moderator", "Moderator"
+        STUDENT = "student", _("Student")
+        TEACHER = "teacher", _("Teacher")
+        HEADMAN = "headman", _("Headman")
+        MODERATOR = "moderator", _("Moderator")
 
     email = EmailField(
-        verbose_name="Email",
+        verbose_name=_("Email"),
         max_length=EMAIL_MAX_LENGTH,
         unique=True,
         db_index=True,
     )
     full_name = CharField(
-        verbose_name="Full name",
+        verbose_name=_("Full name"),
         max_length=FULL_NAME_MAX_LENGTH,
     )
     password = CharField(
-        verbose_name="Password",
+        verbose_name=_("Password"),
         max_length=PASSWORD_MAX_LENGTH,
     )
     phone = CharField(
-        verbose_name="Phone",
+        verbose_name=_("Phone"),
         max_length=PHONE_MAX_LENGTH,
         blank=True,
     )
     identity_number = CharField(
-        verbose_name="Identity number",
+        verbose_name=_("Identity number"),
         max_length=IDENTITY_NUMBER_MAX_LENGTH,
         blank=True,
     )
     role = CharField(
-        verbose_name="Role",
+        verbose_name=_("Role"),
         max_length=ROLE_MAX_LENGTH,
         choices=Role.choices,
         default=Role.STUDENT,
     )
+    preferred_language = CharField(
+        verbose_name=_("Preferred language"),
+        max_length=LANGUAGE_CODE_MAX_LENGTH,
+        choices=settings.LANGUAGES,
+        default=settings.LANGUAGE_CODE,
+    )
     is_active = BooleanField(
-        verbose_name="Active",
+        verbose_name=_("Active"),
         default=True,
     )
     is_staff = BooleanField(
-        verbose_name="Staff",
+        verbose_name=_("Staff"),
         default=False,
     )
 
@@ -144,8 +154,8 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, AbstractBaseModel):
     class Meta:
         """Use readable labels for the user model."""
 
-        verbose_name = "User"
-        verbose_name_plural = "Users"
+        verbose_name = _("User")
+        verbose_name_plural = _("Users")
 
     def get_full_name(self) -> str:
         """Return the account holder's full name."""

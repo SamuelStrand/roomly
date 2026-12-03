@@ -1,0 +1,63 @@
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils.translation import gettext_lazy as _
+
+from apps.abstracts.dispatch import enqueue_on_commit
+from apps.abstracts.translations import TRANSLATION_REQUIRED_MESSAGE
+from apps.notifications.models import Notification
+from apps.notifications.tasks import deliver_notification_email
+
+
+@transaction.atomic
+def record_notification(notification: Notification) -> Notification:
+    """Persist a pending notice and reuse an already recorded booking event."""
+    booking = notification.booking
+
+    if notification.recipient_id is None:
+        notification.recipient_id = booking.user_id
+
+    if not (notification.message_ru or "").strip() or not (
+        notification.message_kk or ""
+    ).strip():
+        raise ValidationError({"message_translations": ValidationError(
+            TRANSLATION_REQUIRED_MESSAGE, code="translation_required",
+        )})
+
+    notification.full_clean(validate_unique=False)
+
+    created = True
+
+    if notification.event_key:
+        result, created = Notification.objects.get_or_create(
+            event_key=notification.event_key,
+            defaults={
+                "booking": booking,
+                "recipient_id": notification.recipient_id,
+                "message": notification.message,
+                "message_ru": notification.message_ru,
+                "message_kk": notification.message_kk,
+                "delivery_state": Notification.DeliveryState.PENDING,
+            },
+        )
+
+        if result.booking_id != booking.pk:
+            raise ValidationError({"event_key": ValidationError(
+                _("This event key belongs to another booking."),
+                code="event_mismatch",
+            )})
+
+    else:
+        notification.event_key = None
+        notification.delivery_state = Notification.DeliveryState.PENDING
+        notification.save()
+        result = notification
+
+    if created:
+        enqueue_on_commit(
+            deliver_notification_email,
+            event_id=result.event_key or f"notification:{result.pk}",
+            args=(result.pk,),
+            using=result._state.db,
+        )
+
+    return result

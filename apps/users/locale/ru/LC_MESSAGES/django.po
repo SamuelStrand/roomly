@@ -1,0 +1,201 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Roomly\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-02 01:31+0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || "
+"(n%100>=11 && n%100<=14)? 2 : 3);\n"
+
+#: apps/users/admin.py
+#, python-format
+msgid "%(count)d user was marked as deleted. Activity is unchanged."
+msgid_plural "%(count)d users were marked as deleted. Activity is unchanged."
+msgstr[0] "%(count)d пользователь помечен удалённым. Активность не изменилась."
+msgstr[1] "%(count)d пользователя помечены удалёнными. Активность не изменилась."
+msgstr[2] "%(count)d пользователей помечены удалёнными. Активность не изменилась."
+msgstr[3] "%(count)d пользователей помечены удалёнными. Активность не изменилась."
+
+#: apps/users/forms.py
+msgid "Passwords cannot be viewed."
+msgstr "Пароли нельзя просматривать."
+
+#: apps/users/forms.py
+msgid "Change password"
+msgstr "Сменить пароль"
+
+#: apps/users/models.py
+msgid "Preferred language"
+msgstr "Предпочтительный язык"
+
+#: apps/users/authentication.py
+msgid "CSRF validation failed."
+msgstr "Не удалось проверить CSRF-токен."
+
+#: apps/users/views.py
+msgid "Invalid email or password."
+msgstr "Неверная электронная почта или пароль."
+
+#: apps/users/permissions.py
+msgid "You do not have access to this account."
+msgstr "У вас нет доступа к этому аккаунту."
+
+#: apps/users/serializers.py
+msgid "This field is not writable."
+msgstr "Это поле нельзя изменить."
+
+#: apps/users/serializers.py
+msgid "A user with this email already exists."
+msgstr "Пользователь с такой почтой уже существует."
+
+#: apps/users/services.py
+msgid "The last active superuser cannot be archived."
+msgstr "Последнего активного суперпользователя нельзя архивировать."
+
+#: apps/users/serializers.py
+msgid "The current password is incorrect."
+msgstr "Текущий пароль неверен."
+
+#: apps/users/serializers.py
+msgid "The new password must differ from the current password."
+msgstr "Новый пароль должен отличаться от текущего."
+
+#: apps/users/tasks.py
+msgid "Welcome to Roomly"
+msgstr "Добро пожаловать в Roomly"
+
+#: apps/users/tasks.py
+msgid "Roomly password changed"
+msgstr "Пароль Roomly изменён"
+
+#: apps/users/templates/users/email/welcome.txt
+#, python-format
+msgid ""
+"Hello, %(full_name)s. Your Roomly account is ready. "
+"Use your email address to sign in."
+msgstr ""
+"Здравствуйте, %(full_name)s. Ваш аккаунт Roomly готов. "
+"Для входа используйте электронную почту."
+
+#: apps/users/templates/users/email/password_changed.txt
+#, python-format
+msgid "Hello, %(full_name)s. Your Roomly password was changed at %(changed_at)s."
+msgstr ""
+"Здравствуйте, %(full_name)s. Ваш пароль Roomly изменён в %(changed_at)s."
+
+#: apps/users/models.py
+msgid "Student"
+msgstr "Студент"
+
+#: apps/users/models.py
+msgid "Teacher"
+msgstr "Преподаватель"
+
+#: apps/users/models.py
+msgid "Headman"
+msgstr "Староста"
+
+#: apps/users/models.py
+msgid "Moderator"
+msgstr "Модератор"
+
+#: apps/users/models.py apps/users/serializers.py
+msgid "Email"
+msgstr "Электронная почта"
+
+#: apps/users/models.py
+msgid "Full name"
+msgstr "ФИО"
+
+#: apps/users/models.py apps/users/admin.py apps/users/serializers.py
+msgid "Password"
+msgstr "Пароль"
+
+#: apps/users/models.py
+msgid "Phone"
+msgstr "Телефон"
+
+#: apps/users/models.py
+msgid "Identity number"
+msgstr "Номер удостоверения"
+
+#: apps/users/models.py apps/users/admin.py
+msgid "Role"
+msgstr "Роль"
+
+#: apps/users/models.py
+msgid "Active"
+msgstr "Активен"
+
+#: apps/users/models.py
+msgid "Staff"
+msgstr "Сотрудник"
+
+#: apps/users/models.py
+msgid "User"
+msgstr "Пользователь"
+
+#: apps/users/apps.py apps/users/models.py
+msgid "Users"
+msgstr "Пользователи"
+
+#: apps/users/admin.py
+msgid "Profile"
+msgstr "Профиль"
+
+#: apps/users/admin.py
+msgid "Permissions"
+msgstr "Права доступа"
+
+#: apps/users/admin.py
+msgid "Dates"
+msgstr "Даты"
+
+#: apps/users/admin.py
+msgid "Marked deleted"
+msgstr "Помечен удалённым"
+
+#: apps/users/admin.py
+msgid "Mark selected users as deleted"
+msgstr "Пометить выбранных пользователей удалёнными"
+
+#: apps/users/admin.py
+msgid "Marked as deleted."
+msgstr "Помечен удалённым."
+
+#: apps/users/models.py
+msgid "The email must not be empty."
+msgstr "Укажите электронную почту."
+
+#: apps/users/models.py
+msgid "The full name must not be empty."
+msgstr "Укажите ФИО."
+
+#: apps/users/models.py
+#, python-format
+msgid "A superuser must have %(flag)s=True."
+msgstr "У суперпользователя должно быть %(flag)s=True."
+
+#: apps/users/serializers.py
+msgid "Role label"
+msgstr "Название роли"
+
+#: apps/users/serializers.py
+msgid "Current password"
+msgstr "Текущий пароль"
+
+#: apps/users/serializers.py
+msgid "New password"
+msgstr "Новый пароль"
