@@ -14,6 +14,8 @@ from apps.spaces.views import (
     BuildingViewSet,
     SpaceTypeViewSet,
     EquipmentViewSet,
+    SpaceViewSet,
+    SpaceEquipmentViewSet,
 )
 from apps.users.views import CustomUserViewSet
 
@@ -64,6 +66,16 @@ router.register(
     prefix="equipment",
     viewset=EquipmentViewSet,
     basename="equipment"
+)
+router.register(
+    prefix="spaces",
+    viewset=SpaceViewSet,
+    basename="space",
+)
+router.register(
+    prefix="space-equipment",
+    viewset=SpaceEquipmentViewSet,
+    basename="space-equipment",
 )
 
 urlpatterns = [
