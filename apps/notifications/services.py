@@ -28,7 +28,7 @@ def record_notification(notification: Notification) -> Notification:
     if notification.event_key:
         result, _created = Notification.objects.get_or_create(
             event_key=notification.event_key,
-            deafults={
+            defaults={
                 "booking": booking,
                 "recipient_id": notification.recipient_id,
                 "message": notification.message,
