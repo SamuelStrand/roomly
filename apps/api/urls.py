@@ -10,8 +10,12 @@ from apps.schedules.views import (
     OpeningHoursViewSet,
     TimetableViewSet,
 )
+from apps.spaces.views import (
+    BuildingViewSet,
+    SpaceTypeViewSet,
+    EquipmentViewSet,
+)
 from apps.users.views import CustomUserViewSet
-
 
 app_name = "api"
 
@@ -45,6 +49,21 @@ router.register(
     prefix="bookings",
     viewset=BookingViewSet,
     basename="booking",
+)
+router.register(
+    prefix="buildings",
+    viewset=BuildingViewSet,
+    basename="building"
+)
+router.register(
+    prefix="space-types",
+    viewset=SpaceTypeViewSet,
+    basename="space-type"
+)
+router.register(
+    prefix="equipment",
+    viewset=EquipmentViewSet,
+    basename="equipment"
 )
 
 urlpatterns = [

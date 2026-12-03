@@ -12,7 +12,7 @@ from django.db.models import (
     Q,
     UniqueConstraint,
 )
-
+from django.utils.translation import gettext_lazy as _
 from apps.abstracts.models import AbstractBaseModel
 
 NAME_MAX_LENGTH = 100
@@ -26,6 +26,18 @@ class Building(AbstractBaseModel):
         verbose_name="Name",
         max_length=NAME_MAX_LENGTH,
         unique=True,
+    )
+    name_ru=CharField(
+        verbose_name=_("Name (Russian)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
+    name_kk=CharField(
+        verbose_name=_("Name (Kazakh)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
     )
 
     class Meta:
@@ -45,6 +57,18 @@ class SpaceType(AbstractBaseModel):
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
+    name_ru=CharField(
+        verbose_name=_("Name (Russian)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
+    name_kk=CharField(
+        verbose_name=_("Name (Kazakh)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
 
     class Meta:
         verbose_name = "Space type"
@@ -62,6 +86,18 @@ class Equipment(AbstractBaseModel):
         verbose_name="Name",
         max_length=NAME_MAX_LENGTH,
         unique=True,
+    )
+    name_ru=CharField(
+        verbose_name=_("Name (Russian)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
+    name_kk=CharField(
+        verbose_name=_("Name (Kazakh)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
     )
 
     class Meta:

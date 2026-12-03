@@ -1,9 +1,11 @@
 from django.contrib import admin
 from django.db.models import QuerySet
+from django.forms import ModelForm
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpRequest
 from unfold.admin import ModelAdmin, TabularInline
 
+from apps.abstracts.translations import TranslatedFieldsFormMixin
 from apps.schedules.admin import OpeningHoursInline
 from apps.spaces.locking import SpaceLockForm
 from apps.spaces.models import (
@@ -16,13 +18,17 @@ from apps.spaces.models import (
 
 TIMESTAMP_FIELDS = ("created_at", "updated_at", "deleted_at")
 
+class CatalogAdminForm(TranslatedFieldsFormMixin,ModelForm):
+    """Catalog form: the name is entered in eng,ru,kz"""
+    translated_fields=("name",)
 
 class CatalogAdmin(ModelAdmin):
+    form=CatalogAdminForm
     list_display = ("name", "created_at")
-    search_fields = ("name",)
+    search_fields = ("name","name_ru","name_kk")
     readonly_fields = TIMESTAMP_FIELDS
     fieldsets = (
-        (None, {"fields": ("name",)}),
+        (None, {"fields": ("name","name_ru","name_kk")}),
         ("Dates", {"fields": TIMESTAMP_FIELDS}),
     )
 
