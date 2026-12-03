@@ -179,3 +179,14 @@ def retry_pending_deliveries() -> dict[str, int]:
                 type(exc).__name__,
             )
             break
+        queued += 1
+
+    result = {
+        "selected": len(ids),
+        "queued": queued,
+        "skipped": len(ids) - queued,
+    }
+
+    logger.info("event=notification_retry_sweep counts=%s", result)
+
+    return result
