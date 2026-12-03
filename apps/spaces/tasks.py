@@ -14,6 +14,7 @@ from apps.spaces.exports import (
     update_export,
 )
 from apps.spaces.permissions import can_see_inactive_rooms
+from apps.spaces.usage import build_usage_summary, save_usage_summary
 from apps.users.models import CustomUser
 
 logger = logging.getLogger(__name__)
@@ -59,3 +60,22 @@ def export_room_inventory(job_id: str) -> None:
 
     update_export(job_id, job, status=STATUS_READY, content=content)
     logger.info("Room export ready job_id=%s", job_id)
+
+@shared_task
+def build_room_usage_summary() -> dict[str, int]:
+    """
+    Daily Beat task: booking counts per room for the last seven days.
+
+    The snapshot replaces the previous one in Redis.
+    """
+    summary = build_usage_summary()
+    save_usage_summary(summary)
+    result = {"rooms": len(summary["rooms"]), "bookings": summary["total_bookings"]}
+    logger.info(
+        "event=room_usage_summary start=%s end=%s rooms=%d bookings=%d",
+        summary["window"]["start"],
+        summary["window"]["end"],
+        result["rooms"],
+        result["bookings"],
+    )
+    return result

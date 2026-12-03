@@ -42,6 +42,7 @@ from apps.spaces.serializers import (
     SpaceTypeSerializer,
 )
 from apps.spaces.tasks import export_room_inventory
+from apps.spaces.usage import get_usage_summary
 from apps.users.authentication import AccountSessionAuthentication
 
 logger = logging.getLogger(__name__)
@@ -120,6 +121,20 @@ class SpaceViewSet(CatalogViewSet):
         database.
         """
         return DRFResponse(get_catalog())
+    @action(
+        detail=False,
+        methods=("get",),
+        url_path="usage-summary",
+        permission_classes=(ExportPermission,),
+    )
+    def usage_summary(self, request: DRFRequest) -> DRFResponse:
+        """
+        Booking counts per room for the last 7 days: GET /api/v1/spaces/usage-summary/.
+
+        Staff with spaces.view_space only. Read from the daily snapshot, or
+        counted from the database when there is no snapshot.
+        """
+        return DRFResponse(get_usage_summary())
 
     @transaction.atomic
     def perform_destroy(self, instance: Space) -> None:
