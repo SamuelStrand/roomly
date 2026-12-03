@@ -1,0 +1,122 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || "
+"(n%100>=11 && n%100<=14)? 2 : 3);\n"
+
+msgid "Attempt count"
+msgstr "Количество попыток"
+
+msgid "Booking"
+msgstr "Бронирование"
+
+msgid "Claimed until"
+msgstr "Зарезервировано до"
+
+msgid "Dates"
+msgstr "Даты"
+
+msgid "Delivery"
+msgstr "Доставка"
+
+msgid "Delivery state"
+msgstr "Состояние доставки"
+
+msgid "Event key"
+msgstr "Ключ события"
+
+msgid "Failed"
+msgstr "Ошибка доставки"
+
+msgid "Is read"
+msgstr "Прочитано"
+
+msgid "Mark selected unread notification as read."
+msgstr "Отметить выбранные уведомления как прочитанные."
+
+msgid "Message"
+msgstr "Сообщение"
+
+msgid "Message need to be filled."
+msgstr "Сообщение не может быть пустым."
+
+msgid "Message in Kazakh"
+msgstr "Сообщение на казахском"
+
+msgid "Message in Russian"
+msgstr "Сообщение на русском"
+
+msgid "Next attempt at"
+msgstr "Время следующей попытки"
+
+msgid "Not requested"
+msgstr "Отправка не запрошена"
+
+msgid "Notification"
+msgstr "Уведомление"
+
+msgid "Notifications"
+msgstr "Уведомления"
+
+msgid "Only the read state can be changed."
+msgstr "Можно изменить только отметку о прочтении."
+
+msgid "Pending"
+msgstr "Ожидает отправки"
+
+msgid "Read"
+msgstr "Прочитано"
+
+msgid "Read status"
+msgstr "Статус прочтения"
+
+msgid "Recipient"
+msgstr "Получатель"
+
+msgid "Recipient email"
+msgstr "Эл. почта получателя"
+
+msgid "Recipient should match booking creator"
+msgstr "Получатель должен быть заявителем по бронированию."
+
+msgid "Roomly booking notice"
+msgstr "Roomly — уведомление о бронировании"
+
+msgid "Roomly unread notifications"
+msgstr "Roomly — непрочитанные уведомления"
+
+msgid "Sending"
+msgstr "Отправляется"
+
+msgid "Sent"
+msgstr "Отправлено"
+
+msgid "Sent at"
+msgstr "Время отправки"
+
+msgid "This event key belongs to another booking."
+msgstr "Этот ключ события относится к другому бронированию."
+
+msgid "Unread"
+msgstr "Не прочитано"
+
+msgid "You do not have permission to manage this notification."
+msgstr "У вас нет прав на управление этим уведомлением."
+
+msgid "You have a new booking notification."
+msgstr "У вас новое уведомление о бронировании."
+
+msgid "Your latest unread booking notifications:"
+msgstr "Ваши последние непрочитанные уведомления о бронированиях:"
+
+#, python-format
+msgid "Marked %(count)d notification as read."
+msgid_plural "Marked %(count)d notifications as read."
+msgstr[0] "%(count)d уведомление отмечено как прочитанное."
+msgstr[1] "%(count)d уведомления отмечены как прочитанные."
+msgstr[2] "%(count)d уведомлений отмечены как прочитанные."
+msgstr[3] "%(count)d уведомлений отмечено как прочитанное."

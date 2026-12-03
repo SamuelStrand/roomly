@@ -5,6 +5,10 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.http import HttpRequest
+
+from django.utils.translation import gettext, ngettext
+
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
 from apps.abstracts.translations import (
@@ -33,7 +37,7 @@ class NotificationAdmin(ModelAdmin):
         "recipient_email",
         "booking",
         "short_message",
-        "is_read",
+        "read_display",
         "delivery_state",
         "created_at",
     )
@@ -60,7 +64,7 @@ class NotificationAdmin(ModelAdmin):
 
     fieldsets: Fieldsets = (
         (
-            "Notification",
+            _("Notification"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -74,7 +78,7 @@ class NotificationAdmin(ModelAdmin):
         ),
 
         (
-            "Read status",
+            _("Read status"),
             {
                "classes": ("tab",),
                 "fields": (
@@ -84,7 +88,7 @@ class NotificationAdmin(ModelAdmin):
         ),
 
         (
-            "Delivery",
+            _("Delivery"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -99,7 +103,7 @@ class NotificationAdmin(ModelAdmin):
         ),
         
         (
-            "Dates",
+            _("Dates"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -113,7 +117,7 @@ class NotificationAdmin(ModelAdmin):
 
     add_fieldsets: Fieldsets = (
         (
-            "Notification",
+            _("Notification"),
             {
                 "classes": ("tab",),
                 "fields": (
@@ -165,14 +169,20 @@ class NotificationAdmin(ModelAdmin):
             record_notification(obj)
      
     @admin.display(
-        description="Recipient email", 
+        description=_("Recipient email"),
         ordering="recipient__email"
     )
     def recipient_email(self, obj: Notification) -> str:
         "Show the notification recipient email. "
         return obj.recipient.email
     
-    @admin.display(description="Message")
+    @admin.display(description=_("Read status"), ordering="is_read")
+    def read_display(self, obj: Notification) -> str:
+        if obj.is_read:
+            return gettext("Read")
+        return gettext("Unread")
+
+    @admin.display(description=_("Message"))
     def short_message(self, obj: Notification) -> str:
         """Show shortened notification message."""
 
@@ -185,7 +195,7 @@ class NotificationAdmin(ModelAdmin):
     
 
     @admin.action(
-        description="Mark selected unread notification as read.", 
+        description=_("Mark selected unread notification as read."),
         permissions=["change"],
     )
     def mark_as_read(
@@ -193,7 +203,7 @@ class NotificationAdmin(ModelAdmin):
         request: HttpRequest,
         queryset: QuerySet[Notification], 
     ) -> None:  
-        """Mark selected unread notification as read."""
+        """Mark selected unread notices as read."""
 
         if not self.has_change_permission(request):
             raise PermissionDenied
@@ -202,7 +212,11 @@ class NotificationAdmin(ModelAdmin):
 
         self.message_user(
             request,
-            f"Marked {count} notification(s) as read.",
+            ngettext(
+                "Marked %(count)d notification as read.",
+                "Marked %(count)d notifications as read.",
+                count,
+            ) % {"count": count},
             level=messages.SUCCESS,
         )
     
