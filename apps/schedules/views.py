@@ -1,22 +1,42 @@
+import logging
 from datetime import date, datetime, time, timedelta
 
+from uuid import uuid4
+
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from kombu.exceptions import OperationalError
+from redis.exceptions import RedisError
+from rest_framework import status
 from rest_framework.exceptions import ValidationError
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.response import Response
+from rest_framework.viewsets import ModelViewSet, ViewSet
 
-from apps.api.exceptions import Conflict
+from apps.api.exceptions import Conflict, ServiceUnavailable
+from apps.api.rate_limit import rate_limit
 from apps.bookings.models import Booking
 from apps.schedules.models import BlockedPeriod, OpeningHours
-from apps.schedules.permissions import SchedulePermission
+from apps.schedules.permissions import (
+    SchedulePermission,
+    TimetableEmailPermission,
+    TimetablePermission,
+    visible_timetable_rooms,
+)
 from apps.schedules.serializers import (
     BlockedPeriodSerializer,
     BlockFilter,
     HoursFilter,
     OpeningHoursSerializer,
+    TimetableWindow,
 )
+from apps.schedules.tasks import send_timetable_copy
+from apps.schedules.timetable import get_timetable
 from apps.spaces.locking import lock_for_write
+
+
+logger = logging.getLogger(__name__)
 
 
 class OpeningHoursViewSet(ModelViewSet):
@@ -107,7 +127,53 @@ class BlockedPeriodViewSet(ModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance):
-      
         """Lock the affected room and physically delete the block."""
+        
         lock_for_write(instance)
         self.queryset.filter(pk=instance.pk).delete()
+        
+
+class TimetableViewSet(ViewSet):
+    """Provide read-only access to room timetables."""
+
+    permission_classes = (TimetablePermission,)
+
+    def get_room(self, request, space_id):
+        """Retrieve a room visible to the user and check object permissions."""
+        
+        room = get_object_or_404(
+            visible_timetable_rooms(request.user),
+            pk=space_id,
+        )
+        self.check_object_permissions(request, room)
+        return room
+
+    def retrieve(self, request, space_id):
+        """Return the timetable for a room and the requested date range."""
+        
+        room = self.get_room(request, space_id)
+        window = TimetableWindow(data=request.query_params)
+        window.is_valid(raise_exception=True)
+        return Response(
+            get_timetable(room.pk, **window.validated_data)
+        )
+        
+    @rate_limit(scope="user", limit=5, per="minute", bucket="timetable-email")
+    def email(self, request, space_id):
+        """Queue an email with the requested room timetable."""
+        
+        room = self.get_room(request, space_id)
+        window = TimetableWindow(data=request.data)
+        window.is_valid(raise_exception=True)
+        start = window.validated_data["start"]
+        days = window.validated_data["days"]
+        request_id = uuid4().hex
+        try:
+            result = send_timetable_copy.delay(
+                request.user.pk, room.pk, start.isoformat(), days, request_id,
+            )
+        except (OperationalError, RedisError):
+            logger.exception("Timetable email enqueue failed request_id=%s", request_id)
+            raise ServiceUnavailable() from None
+        logger.info("Timetable email queued request_id=%s task_id=%s", request_id, result.id)
+        return Response({"request_id": request_id}, status=status.HTTP_202_ACCEPTED)

@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from django.contrib.auth import authenticate, login, logout
 from django.db import transaction
 from django.db.models import QuerySet
@@ -17,6 +19,7 @@ from rest_framework.serializers import BaseSerializer
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet
 
+from apps.abstracts.dispatch import enqueue_on_commit
 from apps.api.rate_limit import rate_limit
 from apps.users.authentication import (
     AccountSessionAuthentication,
@@ -27,6 +30,7 @@ from apps.users.models import CustomUser
 from apps.users.permissions import UserPermission, can_lookup_users
 from apps.users.serializers import (
     AdminUserEditSerializer,
+    ChangePasswordSerializer,
     LoginSerializer,
     PreferredLanguageSerializer,
     UserCreateSerializer,
@@ -36,6 +40,7 @@ from apps.users.serializers import (
     save_user,
 )
 from apps.users.services import archive_user, users_for_api
+from apps.users.tasks import send_password_change_alert, send_welcome_email
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -118,7 +123,15 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
         """Provision an account and return its public profile fields."""
         serializer = UserCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        account = save_user(serializer)
+        with transaction.atomic():
+            account = save_user(serializer)
+            event_id = f"welcome-{account.pk}"
+            enqueue_on_commit(
+                send_welcome_email,
+                event_id=event_id,
+                args=(account.pk, event_id),
+                using=account._state.db,
+            )
         return Response(
             UserProfileSerializer(account).data,
             status=status.HTTP_201_CREATED,
@@ -166,3 +179,27 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
         serializer.is_valid(raise_exception=True)
         set_preferred_language(account, serializer.validated_data["preferred_language"])
         return Response(UserProfileSerializer(account).data)
+
+    @action(detail=False, methods=["post"], url_path="me/change-password")
+    @rate_limit(scope="user", limit=5, per="minute", bucket="account-password")
+    @transaction.atomic
+    def change_password(self, request: Request) -> Response:
+        """Change the caller's password and notify them after the commit."""
+        accounts = users_for_api().select_for_update().filter(is_active=True)
+        account = get_object_or_404(accounts, pk=request.user.pk)
+        self.check_object_permissions(request, account)
+
+        serializer = ChangePasswordSerializer(account, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        account.set_password(serializer.validated_data["new_password"])
+        account.save(update_fields=("password", "updated_at"))
+
+        event_id = f"password-change-{uuid4().hex}"
+        changed_at = account.updated_at.isoformat()
+        enqueue_on_commit(
+            send_password_change_alert,
+            event_id=event_id,
+            args=(account.pk, event_id, changed_at),
+            using=account._state.db,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)

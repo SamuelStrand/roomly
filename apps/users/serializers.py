@@ -16,8 +16,14 @@ from apps.users.models import CustomUser
 class LoginSerializer(serializers.Serializer):
     """Validate the email and password submitted to the login endpoint."""
 
-    email = serializers.EmailField(max_length=CustomUser.EMAIL_MAX_LENGTH)
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    email = serializers.EmailField(
+        label=_("Email"), max_length=CustomUser.EMAIL_MAX_LENGTH
+    )
+    password = serializers.CharField(
+        label=_("Password"),
+        write_only=True,
+        trim_whitespace=False,
+    )
 
     def validate_email(self, email: str) -> str:
         return CustomUser.objects.normalize_email(email)
@@ -25,6 +31,12 @@ class LoginSerializer(serializers.Serializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     """Expose an account profile to its owner or a superuser."""
+
+    role_label = serializers.CharField(
+        label=_("Role label"),
+        source="get_role_display",
+        read_only=True,
+    )
 
     class Meta:
         model = CustomUser
@@ -35,6 +47,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "phone",
             "identity_number",
             "role",
+            "role_label",
             "preferred_language",
             "is_active",
         )
@@ -79,7 +92,11 @@ class UserInputSerializer(serializers.ModelSerializer):
 class UserCreateSerializer(UserInputSerializer):
     """Validate credentials and provision an account through its manager."""
 
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(
+        label=_("Password"),
+        write_only=True,
+        trim_whitespace=False,
+    )
 
     class Meta:
         model = CustomUser
@@ -165,3 +182,54 @@ def save_user(serializer: UserInputSerializer) -> CustomUser:
                 },
             ) from error
         raise
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """Check both passwords for the account passed by the view."""
+
+    current_password = serializers.CharField(
+        label=_("Current password"),
+        write_only=True,
+        trim_whitespace=False,
+    )
+    new_password = serializers.CharField(
+        label=_("New password"),
+        write_only=True,
+        trim_whitespace=False,
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Check the current password and validate a different replacement."""
+        user = self.instance
+        if not user.check_password(attrs["current_password"]):
+            raise serializers.ValidationError(
+                {
+                    "current_password": [
+                        ErrorDetail(
+                            _("The current password is incorrect."),
+                            code="incorrect_password",
+                        ),
+                    ],
+                },
+            )
+        if attrs["new_password"] == attrs["current_password"]:
+            raise serializers.ValidationError(
+                {
+                    "new_password": [
+                        ErrorDetail(
+                            _(
+                                "The new password must differ from the current password."
+                            ),
+                            code="password_unchanged",
+                        ),
+                    ],
+                },
+            )
+        try:
+            validate_password(attrs["new_password"], user=user)
+        except DjangoValidationError as error:
+            details = django_validation_detail(error)
+            raise serializers.ValidationError(
+                {"new_password": details[api_settings.NON_FIELD_ERRORS_KEY]},
+            ) from error
+        return attrs
