@@ -1,0 +1,11 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Roomly\n"
+"Language: kk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n!=1);\n"
+
+msgid "The record was changed by someone else. Reload it and retry."
+msgstr "Жазбаны басқа біреу өзгерткен. Бетті жаңартып, қайталаңыз."

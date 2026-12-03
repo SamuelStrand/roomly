@@ -33,7 +33,7 @@ class UserPermission(BasePermission):
     ) -> bool:
         """Allow profile ownership, admin access and limited staff lookup."""
         user = request.user
-        if view.action in {"me", "change_language"}:
+        if view.action in {"me", "change_language", "change_password"}:
             return user.pk == obj.pk
         if view.action == "destroy":
             return user.is_superuser

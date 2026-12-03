@@ -8,16 +8,23 @@ from unfold.admin import ModelAdmin
 
 from apps.bookings.forms import BookingAdminForm
 from apps.bookings.models import Booking
+from apps.bookings.services import queue_notice
 
 
 @register(Booking)
 class BookingAdmin(ModelAdmin):
 
-    REQUEST_FIELDS = ("user", "space", "purpose", "start_time", "end_time")
-    DETAIL_FIELDS = ("space", "purpose", "start_time", "end_time")
+    PURPOSE_FIELDS = ("purpose", "purpose_ru", "purpose_kk")
+    REASON_FIELDS = (
+        "rejection_reason",
+        "rejection_reason_ru",
+        "rejection_reason_kk",
+    )
+    REQUEST_FIELDS = ("user", "space", *PURPOSE_FIELDS, "start_time", "end_time")
+    DETAIL_FIELDS = ("space", *PURPOSE_FIELDS, "start_time", "end_time")
     MODERATION_FIELDS = (
         "status",
-        "rejection_reason",
+        *REASON_FIELDS,
         "reviewed_by",
         "reviewed_at",
     )
@@ -79,7 +86,7 @@ class BookingAdmin(ModelAdmin):
         readonly += ("user",)
         status = getattr(obj, "saved_status", obj.status)
         if status != Booking.Status.PENDING:
-            readonly += self.DETAIL_FIELDS + ("rejection_reason",)
+            readonly += self.DETAIL_FIELDS + self.REASON_FIELDS
         if status not in Booking.ALLOWED_TRANSITIONS:
             readonly += ("status",)
         return readonly
@@ -95,6 +102,14 @@ class BookingAdmin(ModelAdmin):
             obj.reviewed_by = request.user
             obj.reviewed_at = django_timezone.now()
         super().save_model(request, obj, form, change)
+        # Admin's transaction is still open, so these publish after commit.
+        if not change:
+            queue_notice(obj, "submitted")
+        elif (
+            "status" in form.changed_data
+            and obj.status != Booking.Status.COMPLETED
+        ):
+            queue_notice(obj, obj.status)
 
     def has_delete_permission(
         self,

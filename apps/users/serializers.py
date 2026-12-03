@@ -165,3 +165,46 @@ def save_user(serializer: UserInputSerializer) -> CustomUser:
                 },
             ) from error
         raise
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """Check both passwords for the account passed by the view."""
+
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Check the current password and validate a different replacement."""
+        user = self.instance
+        if not user.check_password(attrs["current_password"]):
+            raise serializers.ValidationError(
+                {
+                    "current_password": [
+                        ErrorDetail(
+                            _("The current password is incorrect."),
+                            code="incorrect_password",
+                        ),
+                    ],
+                },
+            )
+        if attrs["new_password"] == attrs["current_password"]:
+            raise serializers.ValidationError(
+                {
+                    "new_password": [
+                        ErrorDetail(
+                            _(
+                                "The new password must differ from the current password."
+                            ),
+                            code="password_unchanged",
+                        ),
+                    ],
+                },
+            )
+        try:
+            validate_password(attrs["new_password"], user=user)
+        except DjangoValidationError as error:
+            details = django_validation_detail(error)
+            raise serializers.ValidationError(
+                {"new_password": details[api_settings.NON_FIELD_ERRORS_KEY]},
+            ) from error
+        return attrs

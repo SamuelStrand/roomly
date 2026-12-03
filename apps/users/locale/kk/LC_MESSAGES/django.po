@@ -60,3 +60,34 @@ msgstr "Бұл электрондық пошта тіркелген."
 #: apps/users/services.py
 msgid "The last active superuser cannot be archived."
 msgstr "Соңғы белсенді суперпайдаланушыны мұрағаттауға болмайды."
+
+#: apps/users/serializers.py
+msgid "The current password is incorrect."
+msgstr "Ағымдағы құпиясөз қате."
+
+#: apps/users/serializers.py
+msgid "The new password must differ from the current password."
+msgstr "Жаңа құпиясөз ағымдағы құпиясөзден өзгеше болуы керек."
+
+#: apps/users/tasks.py
+msgid "Welcome to Roomly"
+msgstr "Roomly жүйесіне қош келдіңіз"
+
+#: apps/users/tasks.py
+msgid "Roomly password changed"
+msgstr "Roomly құпиясөзі өзгертілді"
+
+#: apps/users/templates/users/email/welcome.txt
+#, python-format
+msgid ""
+"Hello, %(full_name)s. Your Roomly account is ready. "
+"Use your email address to sign in."
+msgstr ""
+"Сәлеметсіз бе, %(full_name)s. Roomly тіркелгіңіз дайын. "
+"Кіру үшін электрондық пошта мекенжайыңызды пайдаланыңыз."
+
+#: apps/users/templates/users/email/password_changed.txt
+#, python-format
+msgid "Hello, %(full_name)s. Your Roomly password was changed at %(changed_at)s."
+msgstr ""
+"Сәлеметсіз бе, %(full_name)s. Roomly құпиясөзіңіз %(changed_at)s уақытында өзгертілді."

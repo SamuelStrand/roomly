@@ -1,13 +1,29 @@
+from datetime import date, datetime, time, timedelta
+
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.viewsets import ModelViewSet, ViewSet
 
 from apps.api.exceptions import Conflict
 from apps.bookings.models import Booking
-from apps.schedules.models import OpeningHours
-from apps.schedules.permissions import SchedulePermission
-from apps.schedules.serializers import HoursFilter, OpeningHoursSerializer
+from apps.schedules.models import BlockedPeriod, OpeningHours
+from apps.schedules.permissions import (
+    SchedulePermission,
+    TimetablePermission,
+    visible_timetable_rooms,
+)
+from apps.schedules.serializers import (
+    BlockedPeriodSerializer,
+    BlockFilter,
+    HoursFilter,
+    OpeningHoursSerializer,
+    TimetableWindow,
+)
+from apps.schedules.timetable import get_timetable
 from apps.spaces.locking import lock_for_write
 
 
@@ -20,8 +36,10 @@ class OpeningHoursViewSet(ModelViewSet):
 
     def filter_queryset(self, queryset):
         """Apply validated space and weekday filters to the list action."""
+        
         if self.action != "list":
             return queryset
+
         filters = HoursFilter(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
         return queryset.filter(**filters.validated_data)
@@ -29,16 +47,99 @@ class OpeningHoursViewSet(ModelViewSet):
     @transaction.atomic
     def perform_destroy(self, instance):
         """Prevent deletion of opening hours used by active bookings."""
+        
         lock_for_write(instance)
+
         starts = Booking.objects.filter(
             space_id=instance.space_id,
             status__in=Booking.ACTIVE_STATUSES,
             end_time__gt=timezone.now(),
         ).values_list("start_time", flat=True)
+
         for start in starts:
             if timezone.localtime(start).weekday() == instance.weekday:
                 raise Conflict(
                     _("These opening hours are used by an active booking."),
                     code="opening_hours_in_use",
                 )
+
         self.queryset.filter(pk=instance.pk).delete()
+
+
+class BlockedPeriodViewSet(ModelViewSet):
+    """Provide CRUD operations and filtering for blocked periods."""
+
+    queryset = BlockedPeriod.objects.order_by(
+        "space_id",
+        "start_time",
+        "pk",
+    )
+    serializer_class = BlockedPeriodSerializer
+    permission_classes = (SchedulePermission,)
+
+    def filter_queryset(self, queryset):
+        """Filter blocked periods by room and local calendar date."""
+        
+        if self.action != "list":
+            return queryset
+
+        filters = BlockFilter(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+
+        data = filters.validated_data.copy()
+        day = data.pop("date", None)
+
+        queryset = queryset.filter(**data)
+
+        if day is not None:
+            if day in (date.min, date.max):
+                raise ValidationError(
+                    {
+                        "date": _(
+                            "The date is outside the supported range."
+                        )
+                    }
+                )
+
+            start = timezone.make_aware(
+                datetime.combine(day, time.min)
+            )
+            end = start + timedelta(days=1)
+
+            queryset = queryset.filter(
+                start_time__lt=end,
+                end_time__gt=start,
+            )
+
+        return queryset
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+      
+        """Lock the affected room and physically delete the block."""
+        lock_for_write(instance)
+        self.queryset.filter(pk=instance.pk).delete()
+        
+
+class TimetableViewSet(ViewSet):
+    """Provide read-only access to room timetables."""
+
+    permission_classes = (TimetablePermission,)
+
+    def get_room(self, request, space_id):
+        """Retrieve a room visible to the user and check object permissions."""
+        room = get_object_or_404(
+            visible_timetable_rooms(request.user),
+            pk=space_id,
+        )
+        self.check_object_permissions(request, room)
+        return room
+
+    def retrieve(self, request, space_id):
+        """Return the timetable for a room and the requested date range."""
+        room = self.get_room(request, space_id)
+        window = TimetableWindow(data=request.query_params)
+        window.is_valid(raise_exception=True)
+        return Response(
+            get_timetable(room.pk, **window.validated_data)
+        )
