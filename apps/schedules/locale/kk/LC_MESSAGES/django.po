@@ -1,0 +1,139 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Roomly Schedules\n"
+"Language: kk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Room and day"
+msgstr "Бөлме және күн"
+
+msgid "Opening hours"
+msgstr "Жұмыс уақыты"
+
+msgid "Record information"
+msgstr "Жазба туралы ақпарат"
+
+msgid "Opening hours cannot be deleted."
+msgstr "Жұмыс уақытын жоюға болмайды."
+
+msgid "Room"
+msgstr "Бөлме"
+
+msgid "Unavailable interval"
+msgstr "Қолжетімсіз уақыт аралығы"
+
+msgid "Reason"
+msgstr "Себебі"
+
+msgid "The selection changed. Reload and try again."
+msgstr "Таңдалған жазбалар өзгерді. Бетті жаңартып, қайта көріңіз."
+
+msgid "Schedules"
+msgstr "Кестелер"
+
+msgid "Monday"
+msgstr "Дүйсенбі"
+
+msgid "Tuesday"
+msgstr "Сейсенбі"
+
+msgid "Wednesday"
+msgstr "Сәрсенбі"
+
+msgid "Thursday"
+msgstr "Бейсенбі"
+
+msgid "Friday"
+msgstr "Жұма"
+
+msgid "Saturday"
+msgstr "Сенбі"
+
+msgid "Sunday"
+msgstr "Жексенбі"
+
+msgid "Weekday"
+msgstr "Апта күні"
+
+msgid "Opens at"
+msgstr "Ашылатын уақыты"
+
+msgid "Closes at"
+msgstr "Жабылатын уақыты"
+
+msgid "Closing time must be later than opening time."
+msgstr "Жабылу уақыты ашылу уақытынан кейін болуы керек."
+
+msgid "The room cannot be changed for an existing opening-hours record."
+msgstr "Бар жұмыс уақыты жазбасында бөлмені өзгертуге болмайды."
+
+msgid "The weekday cannot be changed for an existing opening-hours record."
+msgstr "Бар жұмыс уақыты жазбасында апта күнін өзгертуге болмайды."
+
+msgid "The proposed opening hours conflict with an active booking."
+msgstr "Жаңа жұмыс уақыты белсенді брондаумен қайшы келеді."
+
+msgid "Start time"
+msgstr "Басталу уақыты"
+
+msgid "End time"
+msgstr "Аяқталу уақыты"
+
+msgid "Reason (English)"
+msgstr "Себебі (ағылшын тілінде)"
+
+msgid "Reason (Russian)"
+msgstr "Себебі (орыс тілінде)"
+
+msgid "Reason (Kazakh)"
+msgstr "Себебі (қазақ тілінде)"
+
+msgid "Blocked period"
+msgstr "Бұғаттау кезеңі"
+
+msgid "Blocked periods"
+msgstr "Бұғаттау кезеңдері"
+
+msgid "End time must be later than start time."
+msgstr "Аяқталу уақыты басталу уақытынан кейін болуы керек."
+
+msgid "Reason cannot be blank."
+msgstr "Себебін көрсетіңіз."
+
+msgid "This blocked period overlaps an active booking."
+msgstr "Бұғаттау кезеңі белсенді брондаумен қабаттасады."
+
+msgid "You do not have permission to access this schedule."
+msgstr "Бұл кестеге кіруге рұқсатыңыз жоқ."
+
+msgid "You do not have permission to access this timetable."
+msgstr "Бұл бөлменің кестесіне кіруге рұқсатыңыз жоқ."
+
+msgid "Include a time zone offset."
+msgstr "Уақыт белдеуінің ығысуын көрсетіңіз."
+
+msgid "The date is outside the supported range."
+msgstr "Күн рұқсат етілген аралықтан тыс."
+
+#, python-format
+msgid "Timetable for room %(room)s"
+msgstr "%(room)s бөлмесінің кестесі"
+
+msgid "Closed"
+msgstr "Жабық"
+
+#, python-format
+msgid "Blocked: %(start)s – %(end)s"
+msgstr "Қолжетімсіз: %(start)s – %(end)s"
+
+msgid "Active rooms without weekly opening hours"
+msgstr "Жұмыс уақыты көрсетілмеген белсенді бөлмелер"
+
+#, python-format
+msgid "Rooms without weekly opening hours on %(date)s:"
+msgstr "%(date)s күніндегі жұмыс уақыты көрсетілмеген бөлмелер:"
+
+msgid "These opening hours are used by an active booking."
+msgstr "Бұл жұмыс уақыты белсенді брондау үшін қажет."
