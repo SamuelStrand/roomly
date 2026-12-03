@@ -1,6 +1,7 @@
 import logging
 from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException
 from datetime import timedelta
+from kombu.exceptions import OperationalError
 
 from celery import shared_task
 from django.core.mail import send_mail, get_connection
@@ -19,6 +20,9 @@ MAX_ATTEMPTS = 3
 EMAIL_TIMEOUT_SECONDS = 30
 CLAIM_DURATION = timedelta(minutes=5)
 RETRY_DELAY = timedelta(minutes=5)
+
+RETRY_GRACE = timedelta(minutes=1)
+RETRY_BATCH_SIZE = 100
 
 def due_deliveries(now):
     """Select due work, including expired claims that need terminal cleanup."""
@@ -149,3 +153,29 @@ def deliver_notification_email(notification_id: int) -> str:
         return "sent"
 
     return "claim_expired"
+
+@shared_task
+def retry_pending_deliveries() -> dict[str, int]:
+    """Queue a small batch of due notices through normal delivery task."""
+
+    now = timezone.now()
+
+    ids = list(
+        due_deliveries(now)
+        .filter(created_at__lte=now - RETRY_GRACE)
+        .order_by("created_at", "pk")
+        .values_list("pk", falt=True)[:RETRY_BATCH_SIZE]
+    )
+
+    queued = 0
+
+    for notification_id in ids:
+        try:
+            deliver_notification_email.delay(notification_id)
+        except OperationalError as exc:
+            logger.warning(
+                "event=notification_retry_publish_failed notification_id=%s error_tye=%s",
+                notification_id,
+                type(exc).__name__,
+            )
+            break

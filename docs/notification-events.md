@@ -10,5 +10,6 @@
 - Email delivery has a maximum of 3 attempts.
 - Sent notifications are not sent again.
 - Temporary errors have a retry delay of 5 minutes.
-
-Automatic retries with Celery Beat will be added in NTF-04.
+- Celery beat checs for due deliveries every 5 minutes.
+- Each retry task selects up to 100 notifications.
+- New notifications have a grace period of 1 min.
