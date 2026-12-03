@@ -10,7 +10,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from redis.exceptions import RedisError
 
-from apps.abstracts.translations import get_language_codes
+from apps.abstracts.translations import get_language_codes, get_translated_value
 from apps.schedules.models import OpeningHours
 from apps.schedules.permissions import staff_can, visible_timetable_rooms
 from apps.schedules.timetable import build_timetable, get_timetable
@@ -90,3 +90,34 @@ def send_timetable_copy(user_id, space_id, start, days, request_id):
             user.email, timeout=24 * 60 * 60,
         )
         logger.info("Timetable email result request_id=%s sent=%s", request_id, sent)
+        
+
+@shared_task(
+    autoretry_for=(OSError, RedisError),
+    retry_backoff=True, retry_backoff_max=30, max_retries=3,
+)
+def audit_rooms_without_opening_hours():
+    """Notify authorized staff about active rooms without opening hours."""
+    
+    today = timezone.localdate().isoformat()
+    rooms = list(
+        Space.objects.filter(is_active=True, opening_hours__isnull=True)
+        .select_related("building").order_by("building_id", "number", "pk")
+    )
+    if not rooms:
+        return
+    staff = get_user_model().objects.filter(is_active=True, is_staff=True).exclude(email="")
+    for user in staff:
+        if not staff_can(user, OpeningHours, "view"):
+            continue
+        with translation.override(get_preferred_language(user)):
+            subject = _("Active rooms without weekly opening hours")
+            body = [_("Rooms without weekly opening hours on %(date)s:") % {"date": today}]
+            for room in rooms:
+                name = get_translated_value(room, "name")
+                building = get_translated_value(room.building, "name")
+                body.append(f"#{room.pk} | {room.number} | {name} | {building}")
+            send_once(
+                f"schedules:audit:{today}:{user.pk}", subject, "\n".join(body),
+                user.email, timeout=48 * 60 * 60,
+            )
