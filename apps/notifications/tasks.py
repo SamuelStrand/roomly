@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from apps.abstracts.translations import get_translated_value
 from apps.notifications.models import Notification
 from apps.users.language import get_preferred_language
+from apps.users.models import CustomUser
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
@@ -23,6 +24,8 @@ RETRY_DELAY = timedelta(minutes=5)
 
 RETRY_GRACE = timedelta(minutes=1)
 RETRY_BATCH_SIZE = 100
+
+DIGEST_SIZE = 20
 
 def due_deliveries(now):
     """Select due work, including expired claims that need terminal cleanup."""
@@ -190,3 +193,55 @@ def retry_pending_deliveries() -> dict[str, int]:
     logger.info("event=notification_retry_sweep counts=%s", result)
 
     return result
+
+@shared_task
+def send_unread_digest(self, user_id: int) -> str:
+    """Send current unread notifications to user."""
+
+    request_id = self.request.id
+
+    recipient = CustomUser.object.filter(
+        pk=user_id,
+        is_active=True,
+    ).first()
+
+    if recipient is None:
+        logger.info(
+            "event=digest_inactive request_id=%s",
+            request_id,
+        )
+        return "inactive"
+
+    notices = list(
+        Notification.objects.filter(
+            recipient=recipient,
+            deleted_at__isnull=True,
+            is_read=False,
+        ).order_by("-created_at", "-pk")[:DIGEST_SIZE]
+    )
+
+    if not notices:
+        logger.info(
+            "event=digest_empty request_id=%s",
+            request_id,
+        )
+        return "empty"
+
+    with translation.override(get_preferred_language(notice.recipient)):
+        send_notice_email(
+            recipient.email,
+            _("Roomly unread notifications"),
+            _("Your latest unread booking notifications:"),
+            "\n\n".join(
+                get_translated_value(notice, "message")   
+                for notice in notices 
+            ),
+        )
+    
+    if not notices:
+        logger.info(
+            "event=digest_sent request_id=%s count=%s",
+            request_id,
+            len(notices),
+        )
+        return "sent"

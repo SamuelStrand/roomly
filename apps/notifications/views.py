@@ -1,10 +1,21 @@
+from kombu.exceptions import OperationalError
+from django.utils import timezone
 from django.db.models import QuerySet
+from rest_framework.decorators import action
+from rest_framework.response import Response as DRFResponse
+from rest_framework.request import Request as DRFRequest
 from rest_framework.viewsets import ModelViewSet
+from rest_framework.status import (
+    HTTP_202_ACCEPTED,
+    HTTP_429_TOO_MANY_REQUESTS,
+)
 
+from apps.api.exceptions import ServiceUnavailable
 from apps.users.authentication import AccountSessionAuthentication
 from apps.notifications.permissions import NotificationPermission
 from apps.notifications.serializers import NotificationSerializer
 from apps.notifications.models import Notification
+from apps.notifications.tasks import send_unread_digest
 
 class NotificationViewSet(ModelViewSet):
     """Serve authenticated recipients inbox."""
@@ -20,3 +31,33 @@ class NotificationViewSet(ModelViewSet):
             recipient_id=self.request.user.pk,
             deleted_at__isnull=True,
         ).order_by("-created_at", "-pk")
+
+    @action(detail=False, methods=["get"], url_path="unread-count")
+    def unread_count(self, request: DRFRequest) -> DRFResponse:
+        """Count users unread notifications."""
+        count = self.get_queryset().filter(is_read=False).count()
+
+        return DRFResponse({"count": count})
+
+    @action(detail=False, methods=["post"], url_path="mark-all-read")
+    def mark_all_read(self, request: DRFRequest) -> DRFResponse:
+        """Mark all users unread notifications as read."""
+
+        count = self.get_queryset().filter(is_read=False).update(
+            is_read=True,
+            updated_at=timezone.now()
+        )
+
+        return DRFResponse({"updated": count})
+
+    def digest(self, request: DRFRequest) -> DRFResponse:
+        """Accept digest requests after the queue accepts them."""
+        try:
+            result = send_unread_digest.delay(request.user.pk)
+        except OperationalError:
+            raise ServiceUnavailable() from None
+        
+        return DRFResponse(
+            {"request_id": result.id},
+            status=HTTP_202_ACCEPTED,
+        )
