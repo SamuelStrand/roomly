@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 @receiver(pre_save, sender=BlockedPeriod)
 def remember_previous_room(sender, instance, raw, using, **kwargs):
     """Store the previous room ID before a blocked period is updated."""
+    
     if instance.pk and not raw:
         instance.previous_space_id = (
             sender.objects.using(using)
@@ -32,7 +33,8 @@ def remember_previous_room(sender, instance, raw, using, **kwargs):
 @receiver(post_delete, sender=OpeningHours)
 @receiver(post_delete, sender=BlockedPeriod)
 def schedule_changed(sender, instance, using, signal, **kwargs):
-    """Invalidate affected room timetables after schedule changes."""
+    """Invalidate affected timetable caches after schedule changes."""
+    
     if kwargs.get("raw"):
         return
 
@@ -42,7 +44,8 @@ def schedule_changed(sender, instance, using, signal, **kwargs):
         rooms.add(getattr(instance, "previous_space_id", None))
 
     def invalidate():
-        """Refresh cache generations and enqueue timetable prewarming."""
+        """Update cache generations and schedule timetable refreshes."""
+        
         for space_id in sorted(rooms - {None}):
             key = generation_key(space_id)
             generation = uuid4().hex

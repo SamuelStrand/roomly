@@ -158,6 +158,11 @@ LOGGING = {
         "celery_dispatch_console": {"class": "logging.StreamHandler"},
     },
     "loggers": {
+        "apps.schedules.views": {
+            "handlers": ["celery_dispatch_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "apps.abstracts.dispatch": {
             "handlers": ["celery_dispatch_console"],
             "level": "INFO",

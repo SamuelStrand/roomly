@@ -65,3 +65,11 @@ class TimetablePermission(BasePermission):
     def has_object_permission(self, request, view, obj):
         """Allow access to active rooms or rooms visible to authorized staff."""
         return obj.is_active or staff_can(request.user, OpeningHours, "view")
+
+
+class TimetableEmailPermission(TimetablePermission):
+    """Restrict timetable email access to authorized staff members."""
+
+    def has_permission(self, request, view):
+        """Check whether the user can view opening hours."""
+        return staff_can(request.user, OpeningHours, "view")
