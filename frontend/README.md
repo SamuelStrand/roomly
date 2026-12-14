@@ -58,7 +58,7 @@ Django superuser. Local Django prints outgoing email to the worker console.
 
 Run `npm run build` in `frontend`. Vite writes the bundle to
 `frontend/dist/`. Run `npm run preview` to try that bundle locally.
-Follow the [private staging setup](../deploy/README.md) for the HTTPS deployment.
+Follow the [Docker deployment guide](../deploy/README.md) to serve Roomly over HTTPS.
 
 Booking times are entered and displayed in campus time (UTC+5). The UI
 accepts English, Russian, and Kazakh text where the API requires translations.
