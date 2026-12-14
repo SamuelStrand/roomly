@@ -4,9 +4,10 @@ Roomly is a university room and coworking reservation system built with Django.
 It helps staff manage rooms, weekly availability, booking requests, and
 notifications for students and teachers.
 
-This midterm implementation provides five domain applications and a customized
-Django Admin interface powered by Unfold. All project workflows are available
-at `/admin/`.
+Roomly has five domain applications, a Django Admin interface powered by
+Unfold, and a React client for student bookings and staff moderation.
+See the [frontend setup](frontend/README.md) and the
+[staging guide](deploy/README.md).
 
 ## Features
 

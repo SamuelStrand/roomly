@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timedelta
 
 from uuid import uuid4
 
+from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -161,6 +162,8 @@ class TimetableViewSet(ViewSet):
     @rate_limit(scope="user", limit=5, per="minute", bucket="timetable-email")
     def email(self, request, space_id):
         """Queue an email with the requested room timetable."""
+        if not settings.ROOMLY_EMAIL_ENABLED:
+            raise ServiceUnavailable(code="email_disabled")
         
         room = self.get_room(request, space_id)
         window = TimetableWindow(data=request.data)

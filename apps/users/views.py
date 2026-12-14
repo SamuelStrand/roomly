@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db import transaction
 from django.db.models import QuerySet
@@ -125,13 +126,14 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             account = save_user(serializer)
-            event_id = f"welcome-{account.pk}"
-            enqueue_on_commit(
-                send_welcome_email,
-                event_id=event_id,
-                args=(account.pk, event_id),
-                using=account._state.db,
-            )
+            if settings.ROOMLY_EMAIL_ENABLED:
+                event_id = f"welcome-{account.pk}"
+                enqueue_on_commit(
+                    send_welcome_email,
+                    event_id=event_id,
+                    args=(account.pk, event_id),
+                    using=account._state.db,
+                )
         return Response(
             UserProfileSerializer(account).data,
             status=status.HTTP_201_CREATED,
@@ -167,6 +169,26 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
         self.check_object_permissions(request, request.user)
         return Response(UserProfileSerializer(request.user).data)
 
+    @action(detail=False, methods=["get"], url_path="me/capabilities")
+    def capabilities(self, request: Request) -> Response:
+        """Return the caller's permissions for campus navigation."""
+        user: CustomUser = request.user
+        self.check_object_permissions(request, user)
+        campus_apps = ("bookings.", "notifications.", "schedules.", "spaces.")
+        permissions = user.get_all_permissions() if user.is_staff else set()
+        return Response(
+            {
+                "administrator": user.is_superuser,
+                "permissions": sorted(
+                    permission
+                    for permission in permissions
+                    if permission.startswith(campus_apps)
+                ),
+                "email_enabled": settings.ROOMLY_EMAIL_ENABLED,
+            },
+            headers={"Cache-Control": "private, no-store"},
+        )
+
     @action(detail=False, methods=["patch"], url_path="me/language")
     @transaction.atomic
     def change_language(self, request: Request) -> Response:
@@ -194,12 +216,13 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
         account.set_password(serializer.validated_data["new_password"])
         account.save(update_fields=("password", "updated_at"))
 
-        event_id = f"password-change-{uuid4().hex}"
-        changed_at = account.updated_at.isoformat()
-        enqueue_on_commit(
-            send_password_change_alert,
-            event_id=event_id,
-            args=(account.pk, event_id, changed_at),
-            using=account._state.db,
-        )
+        if settings.ROOMLY_EMAIL_ENABLED:
+            event_id = f"password-change-{uuid4().hex}"
+            changed_at = account.updated_at.isoformat()
+            enqueue_on_commit(
+                send_password_change_alert,
+                event_id=event_id,
+                args=(account.pk, event_id, changed_at),
+                using=account._state.db,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)

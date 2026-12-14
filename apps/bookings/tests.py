@@ -101,6 +101,8 @@ class RoomFixture:
             {
                 "space": self.room.pk,
                 "reason": "Repair",
+                "reason_ru": "Ремонт",
+                "reason_kk": "Жөндеу",
                 **self.split("start_time", 10),
                 **self.split("end_time", 11),
             },

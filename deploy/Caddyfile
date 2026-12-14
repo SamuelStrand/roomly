@@ -1,0 +1,18 @@
+{$ROOMLY_SITE_ADDRESS} {
+	encode zstd gzip
+
+	@django path /api/* /admin /admin/*
+	handle @django {
+		reverse_proxy {$ROOMLY_UPSTREAM:127.0.0.1:8000}
+	}
+
+	handle_path /static/* {
+		root * ./staticfiles
+		file_server
+	}
+
+	handle {
+		root * ./frontend/dist
+		file_server
+	}
+}
