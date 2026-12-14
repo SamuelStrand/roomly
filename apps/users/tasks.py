@@ -2,6 +2,7 @@ import logging
 from smtplib import SMTPResponseException, SMTPServerDisconnected
 
 from celery import shared_task
+from django.conf import settings
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.cache import cache
 from django.core.mail import get_connection, send_mail
@@ -46,6 +47,9 @@ def deliver_account_email(
     changed_at: str | None = None,
 ) -> None:
     """Render and send one account email for the given event."""
+    if not settings.ROOMLY_EMAIL_ENABLED:
+        return
+
     user = CustomUser.objects.filter(pk=user_id, is_active=True).first()
     if user is None:
         logger.info("event=account_email_skipped event_id=%s", event_id)

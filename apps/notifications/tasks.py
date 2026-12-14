@@ -3,6 +3,7 @@ from datetime import timedelta
 from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException
 
 from celery import shared_task
+from django.conf import settings
 from django.core.mail import get_connection, send_mail
 from django.db import transaction
 from django.db.models import Q
@@ -74,6 +75,8 @@ def is_transient_email_error(exc: Exception) -> bool:
 @shared_task
 def deliver_notification_email(notification_id: int) -> str:
     """Send a notification email and save the result."""
+    if not settings.ROOMLY_EMAIL_ENABLED:
+        return "disabled"
 
     state = Notification.DeliveryState
 
@@ -179,6 +182,8 @@ def deliver_notification_email(notification_id: int) -> str:
 @shared_task
 def retry_pending_deliveries() -> dict[str, int]:
     """Queue a small batch of due notices through normal delivery task."""
+    if not settings.ROOMLY_EMAIL_ENABLED:
+        return {"selected": 0, "queued": 0, "skipped": 0}
 
     now = timezone.now()
 
@@ -217,6 +222,8 @@ def retry_pending_deliveries() -> dict[str, int]:
 @shared_task(bind=True)
 def send_unread_digest(self, user_id: int) -> str:
     """Send current unread notifications to user."""
+    if not settings.ROOMLY_EMAIL_ENABLED:
+        return "disabled"
 
     request_id = self.request.id
 
