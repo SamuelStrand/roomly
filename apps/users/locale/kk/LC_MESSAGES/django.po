@@ -195,3 +195,15 @@ msgstr "Ағымдағы құпиясөз"
 #: apps/users/serializers.py
 msgid "New password"
 msgstr "Жаңа құпиясөз"
+
+#: apps/users/serializers.py
+msgid "Confirm password"
+msgstr "Құпиясөзді қайталаңыз"
+
+#: apps/users/serializers.py
+msgid "The passwords do not match."
+msgstr "Құпиясөздер сәйкес келмейді."
+
+#: apps/users/views.py
+msgid "Sign out before creating another account."
+msgstr "Жаңа аккаунт ашпас бұрын аккаунттан шығыңыз."

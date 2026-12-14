@@ -35,6 +35,21 @@ To build the images separately, run the `build` command.
 docker compose --env-file .env.prod -f compose.prod.yaml build
 ```
 
+## Use an existing Nginx Proxy Manager instance
+
+Set `ROOMLY_PROXY_NETWORK` to the Docker network shared with Nginx Proxy Manager
+and `ROOMLY_NPM_ADDRESS` to the proxy container's IP on that network.
+
+```sh
+docker inspect --format '{{(index .NetworkSettings.Networks "proxy").IPAddress}}' npm
+docker compose --env-file .env.prod -f compose.prod.yaml -f deploy/compose.npm.yaml up -d
+```
+
+Build or load the Roomly images before starting this deployment. In Nginx
+Proxy Manager, point the domain at `http://roomly-ingress:8080` and enable HTTPS
+for the host. The override puts Caddy on the shared proxy network and sets CPU
+and memory limits for a small demonstration.
+
 ## Operate the deployment
 
 Use `up -d --build` again after updating the source. Compose keeps PostgreSQL,
