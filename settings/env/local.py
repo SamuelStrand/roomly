@@ -27,3 +27,4 @@ if config("ROOMLY_USE_POSTGRES", default=False, cast=bool):
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "roomly@example.test"
+ROOMLY_EMAIL_ENABLED = config("ROOMLY_EMAIL_ENABLED", default=True, cast=bool)

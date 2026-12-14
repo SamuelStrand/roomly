@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import QuerySet
 from django.utils import timezone
 from kombu.exceptions import OperationalError
@@ -59,6 +60,9 @@ class NotificationViewSet(ModelViewSet):
     )
     def digest(self, request: DRFRequest) -> DRFResponse:
         """Accept digest requests after the queue accepts them."""
+        if not settings.ROOMLY_EMAIL_ENABLED:
+            raise ServiceUnavailable(code="email_disabled")
+
         try:
             result = send_unread_digest.delay(request.user.pk)
         except OperationalError:

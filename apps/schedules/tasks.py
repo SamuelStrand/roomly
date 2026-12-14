@@ -42,7 +42,10 @@ def refresh_room_timetable(space_id, generation):
             
 def send_once(key, subject, body, email, timeout):
     """Send an email only once within the specified cache timeout."""
-    
+
+    if not settings.ROOMLY_EMAIL_ENABLED:
+        return False
+
     if not cache.add(key, True, timeout=timeout):
         return False
     try:

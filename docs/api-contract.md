@@ -16,6 +16,10 @@
 - Use SessionAuthentication and IsAuthenticated by default.
 - Each app checks its own permissions.
 
+GET `/api/v1/users/me/capabilities/` returns `administrator`, the caller's
+staff campus permission codes in `permissions`, and `email_enabled` for
+navigation. The API actions check permissions independently.
+
 ## Methods and statuses
 
 | Method | Success status   |

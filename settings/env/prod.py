@@ -11,6 +11,15 @@ if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
         "ROOMLY_ALLOWED_HOSTS must list explicit production hosts.",
     )
 
+# Serve Django on a private interface behind the trusted HTTPS proxy.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = True
+SECURE_HSTS_SECONDS = config("ROOMLY_HSTS_SECONDS", default=3600, cast=int)
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+
+ROOMLY_EMAIL_ENABLED = False
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
