@@ -7,7 +7,7 @@ notifications for students and teachers.
 Roomly has five domain applications, a Django Admin interface powered by
 Unfold, and a React client for student bookings and staff moderation.
 See the [frontend setup](frontend/README.md) and the
-[staging guide](deploy/README.md).
+[Docker deployment guide](deploy/README.md).
 
 ## Features
 

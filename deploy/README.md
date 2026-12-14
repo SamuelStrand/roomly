@@ -1,68 +1,60 @@
-# Deploy Roomly to a private staging host
+# Deploy Roomly with Docker Compose
 
-Caddy serves the React build and Django Admin assets on the same HTTPS origin
-as the API. The existing Compose services can provide PostgreSQL and Redis.
+Caddy serves the React app, Django API, and Django Admin on one HTTPS origin.
+The production Compose file builds the frontend and Django assets and runs
+Django, Celery worker and Beat, PostgreSQL, and Redis.
 
-## Prepare the release
+## Build and start on a server
 
-From the repository root, with the project virtual environment activated:
-
-```sh
-python -m pip install -r requirements-deploy.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
-```
-
-Use a separate database and Redis configuration for staging. Set
-`ROOMLY_ENV_ID=prod`, a unique `ROOMLY_SECRET_KEY`, and
-`ROOMLY_ALLOWED_HOSTS` to the hostname without scheme or port. Configure the
-PostgreSQL and Redis settings using the [example file](../.env.example).
+Install Docker Engine with the Compose plugin. Point the domain's DNS records
+at the server and allow inbound TCP ports 80 and 443. Clone or copy the project
+to the server and run the commands below from the repository root.
 
 ```sh
-python manage.py check --deploy
-python manage.py migrate --noinput
-python manage.py compilemessages --ignore .venv
-python manage.py collectstatic --noinput
-python manage.py createsuperuser
+cp deploy/.env.example .env.prod
 ```
 
-Translation compilation requires GNU gettext. Create named student and
-moderator accounts in Django Admin. Moderators need staff access and the
-booking permissions for their duties. Enter verified rooms and opening hours
-before accepting campus reservations.
-
-HSTS is scoped to the Roomly host. Django reports optional warnings for HSTS
-subdomains and browser preloading. Enable those only after confirming the
-domain's HTTPS policy.
-
-## Start the services
-
-From the repository root, run each command as its own service with the same
-Django environment:
+Set `ROOMLY_DOMAIN` in `.env.prod` to the hostname without a scheme, path, or
+port. Set `ROOMLY_SECRET_KEY` and `ROOMLY_POSTGRES_PASSWORD` to different random
+values generated with `openssl rand -hex 32`. Keep `.env.prod` on the server.
 
 ```sh
-waitress-serve --listen=127.0.0.1:8000 --trusted-proxy=127.0.0.1 --trusted-proxy-headers="x-forwarded-for x-forwarded-proto" settings.wsgi:application
-celery -A settings:celery_app worker --loglevel=INFO
-celery -A settings:celery_app beat --loglevel=INFO
+docker compose --env-file .env.prod -f compose.prod.yaml up -d --build
+docker compose --env-file .env.prod -f compose.prod.yaml ps -a
+docker compose --env-file .env.prod -f compose.prod.yaml exec web python manage.py createsuperuser
 ```
 
-Keep Django, PostgreSQL and Redis on private addresses. With this Waitress
-command, leave `ROOMLY_RATE_TRUSTED_PROXIES` empty. Waitress derives the client
-address from the header set by Caddy. Run one Beat per broker queue and keep
-its state in a persistent writable location.
+The `migrate` service exits with code `0` after applying migrations. Django
+and Celery start after it succeeds. Open `https://<your-domain>/` for the site
+and `https://<your-domain>/admin/` for Django Admin once Caddy obtains its
+certificate.
 
-Set `ROOMLY_SITE_ADDRESS` in Caddy's environment to the HTTPS hostname. Use
-`ROOMLY_UPSTREAM` if Waitress listens on a different loopback port.
+To build the images separately, run the `build` command.
 
 ```sh
-caddy validate --config deploy/Caddyfile --adapter caddyfile
-caddy run --config deploy/Caddyfile --adapter caddyfile
+docker compose --env-file .env.prod -f compose.prod.yaml build
 ```
 
-Use a trusted TLS certificate and restrict staging access to the intended
-testers. Back up PostgreSQL and verify a restore before opening real access.
+## Operate the deployment
+
+Use `up -d --build` again after updating the source. Compose keeps PostgreSQL,
+Redis, the Beat schedule, and Caddy's certificates on named volumes. Back up
+PostgreSQL and verify a restore before opening real access. Keep one Beat
+instance per deployment.
+
+```sh
+docker compose --env-file .env.prod -f compose.prod.yaml logs --tail=100 migrate web worker beat caddy
+docker compose --env-file .env.prod -f compose.prod.yaml exec web python manage.py check --deploy
+```
+
+HSTS is scoped to the Roomly hostname. Django may report optional warnings
+for HSTS subdomains and browser preloading.
 
 ## Check the pilot workflow
+
+Create named student and moderator accounts in Django Admin. Moderators need
+staff access and the booking permissions for their duties. Enter verified
+rooms and opening hours before accepting campus reservations.
 
 - Confirm sign-in over HTTPS, Secure session and CSRF cookies, and the
   student's lack of access to moderation.

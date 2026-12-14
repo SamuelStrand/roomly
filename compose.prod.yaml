@@ -1,0 +1,126 @@
+name: roomly-prod
+
+x-app: &app
+  image: roomly-app:prod
+  build:
+    context: .
+    target: app
+  init: true
+  environment:
+    ROOMLY_ENV_ID: prod
+    ROOMLY_SECRET_KEY: "${ROOMLY_SECRET_KEY:?Set ROOMLY_SECRET_KEY in .env.prod}"
+    ROOMLY_ALLOWED_HOSTS: "${ROOMLY_DOMAIN:?Set ROOMLY_DOMAIN in .env.prod}"
+    ROOMLY_POSTGRES_DB: "${ROOMLY_POSTGRES_DB:-roomly}"
+    ROOMLY_POSTGRES_USER: "${ROOMLY_POSTGRES_USER:-roomly}"
+    ROOMLY_POSTGRES_PASSWORD: "${ROOMLY_POSTGRES_PASSWORD:?Set ROOMLY_POSTGRES_PASSWORD in .env.prod}"
+    ROOMLY_POSTGRES_HOST: postgres
+    ROOMLY_POSTGRES_PORT: "5432"
+    ROOMLY_REDIS_HOST: redis
+    ROOMLY_REDIS_PORT: "6379"
+  networks:
+    - backend
+
+x-app-dependencies: &app-dependencies
+  migrate:
+    condition: service_completed_successfully
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${ROOMLY_POSTGRES_DB:-roomly}"
+      POSTGRES_USER: "${ROOMLY_POSTGRES_USER:-roomly}"
+      POSTGRES_PASSWORD: "${ROOMLY_POSTGRES_PASSWORD:?Set ROOMLY_POSTGRES_PASSWORD in .env.prod}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  migrate:
+    <<: *app
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    restart: unless-stopped
+    depends_on: *app-dependencies
+    volumes:
+      - django_socket:/run/roomly
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; client = socket.socket(socket.AF_UNIX); client.settimeout(3); client.connect('/run/roomly/django.sock')"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  worker:
+    <<: *app
+    restart: unless-stopped
+    depends_on: *app-dependencies
+    command: ["celery", "-A", "settings:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+
+  beat:
+    <<: *app
+    restart: unless-stopped
+    depends_on: *app-dependencies
+    command: ["celery", "-A", "settings:celery_app", "beat", "--loglevel=INFO", "--schedule=/var/lib/roomly/beat"]
+    volumes:
+      - beat_data:/var/lib/roomly
+
+  caddy:
+    image: roomly-proxy:prod
+    build:
+      context: .
+      target: proxy
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      ROOMLY_SITE_ADDRESS: "${ROOMLY_DOMAIN:?Set ROOMLY_DOMAIN in .env.prod}"
+      ROOMLY_UPSTREAM: unix//run/roomly/django.sock
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - django_socket:/run/roomly:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  django_socket:
+  beat_data:
+  caddy_data:
+  caddy_config:

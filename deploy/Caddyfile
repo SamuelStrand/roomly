@@ -3,7 +3,9 @@
 
 	@django path /api/* /admin /admin/*
 	handle @django {
-		reverse_proxy {$ROOMLY_UPSTREAM:127.0.0.1:8000}
+		reverse_proxy {$ROOMLY_UPSTREAM:127.0.0.1:8000} {
+			header_up Host {http.request.hostport}
+		}
 	}
 
 	handle_path /static/* {
