@@ -1,0 +1,9 @@
+{
+	admin off
+	servers {
+		trusted_proxies static {$ROOMLY_NPM_ADDRESS}
+		trusted_proxies_strict
+	}
+}
+
+import /etc/caddy/Caddyfile

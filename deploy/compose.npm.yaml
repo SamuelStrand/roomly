@@ -1,0 +1,60 @@
+# Run Roomly behind Nginx Proxy Manager on the same Docker host.
+services:
+  postgres:
+    cpus: 0.35
+    mem_limit: 192m
+    memswap_limit: 192m
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=16"]
+
+  redis:
+    cpus: 0.15
+    mem_limit: 96m
+    memswap_limit: 96m
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "48mb"]
+
+  migrate:
+    cpus: 0.50
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  web:
+    cpus: 0.50
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  worker:
+    cpus: 0.30
+    mem_limit: 224m
+    memswap_limit: 224m
+    command: ["celery", "-A", "settings:celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
+
+  beat:
+    cpus: 0.10
+    mem_limit: 128m
+    memswap_limit: 128m
+
+  caddy:
+    cpus: 0.20
+    mem_limit: 96m
+    memswap_limit: 96m
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.npm", "--adapter", "caddyfile"]
+    environment:
+      ROOMLY_SITE_ADDRESS: "http://${ROOMLY_DOMAIN:?Set ROOMLY_DOMAIN in .env.prod}:8080"
+      ROOMLY_NPM_ADDRESS: "${ROOMLY_NPM_ADDRESS:?Set ROOMLY_NPM_ADDRESS in .env.prod}"
+    ports: !reset []
+    volumes:
+      - type: bind
+        source: ./deploy/Caddyfile.npm
+        target: /etc/caddy/Caddyfile.npm
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      npm_proxy:
+        aliases:
+          - roomly-ingress
+
+networks:
+  npm_proxy:
+    external: true
+    name: "${ROOMLY_PROXY_NETWORK:-proxy}"
