@@ -46,15 +46,17 @@ from apps.spaces.usage import get_usage_summary
 from apps.users.authentication import AccountSessionAuthentication
 
 logger = logging.getLogger(__name__)
+
+
 class CatalogViewSet(ModelViewSet):
     """CRUD for a catalog lookup: buildings/space types/equipment"""
 
-    authentication_classes=(AccountSessionAuthentication,)
-    permission_classes=(CatalogPermission,)
-    http_method_names=("get","post","patch","delete","head","options")
-    lookup_value_regex=r"[0-9]+"
+    authentication_classes = (AccountSessionAuthentication,)
+    permission_classes = (CatalogPermission,)
+    http_method_names = ("get", "post", "patch", "delete", "head", "options")
+    lookup_value_regex = r"[0-9]+"
 
-    def perform_destroy(self,instance:Model)->None:
+    def perform_destroy(self, instance: Model) -> None:
         """Delete the row from the databse
         instance.delete() only sets deleted_at, so the queryset is used
         A row used by a room raises ProtectedError and the API answers 409"""
@@ -64,18 +66,23 @@ class CatalogViewSet(ModelViewSet):
 class BuildingViewSet(CatalogViewSet):
     """Buildings: /api/v1/buildings/"""
 
-    queryset=Building.objects.order_by("name","pk")
-    serializer_class=BuildingSerializer
+    queryset = Building.objects.order_by("name", "pk")
+    serializer_class = BuildingSerializer
+
 
 class SpaceTypeViewSet(CatalogViewSet):
     """Space types: api/v1/space-types/"""
-    queryset=SpaceType.objects.order_by("name","pk")
-    serializer_class=SpaceTypeSerializer
+
+    queryset = SpaceType.objects.order_by("name", "pk")
+    serializer_class = SpaceTypeSerializer
+
 
 class EquipmentViewSet(CatalogViewSet):
     """Equipment: api/v1/equipment/"""
-    queryset=Equipment.objects.order_by("name","pk")
-    serializer_class=EquipmentSerializer
+
+    queryset = Equipment.objects.order_by("name", "pk")
+    serializer_class = EquipmentSerializer
+
 
 class SpaceViewSet(CatalogViewSet):
     """
@@ -100,7 +107,8 @@ class SpaceViewSet(CatalogViewSet):
         return queryset
 
     def filter_queryset(self, queryset: QuerySet[Space]) -> QuerySet[Space]:
-        """Apply the list filters: ?building=&space_type=&min_capacity=&equipment=&is_active=."""
+        """Apply the list filters:
+        ?building=&space_type=&min_capacity=&equipment=&is_active=."""
         if self.action != "list":
             return queryset
         filters = SpaceFilterSerializer(data=self.request.query_params.dict())
@@ -121,6 +129,7 @@ class SpaceViewSet(CatalogViewSet):
         database.
         """
         return DRFResponse(get_catalog())
+
     @action(
         detail=False,
         methods=("get",),
@@ -167,6 +176,7 @@ class SpaceEquipmentViewSet(CatalogViewSet):
         if not can_see_inactive_rooms(self.request.user):
             queryset = queryset.filter(space__is_active=True)
         return queryset
+
 
 class SpaceExportViewSet(ViewSet):
     """
