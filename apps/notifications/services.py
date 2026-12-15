@@ -10,25 +10,35 @@ from apps.notifications.tasks import deliver_notification_email
 
 
 @transaction.atomic
-def record_notification(notification: Notification) -> Notification:
+def record_notification(
+    notification: Notification, *, request_email: bool = True
+) -> Notification:
     """Persist an inbox entry and reuse an already recorded booking event."""
     booking = notification.booking
 
     if notification.recipient_id is None:
         notification.recipient_id = booking.user_id
 
-    if not (notification.message_ru or "").strip() or not (
-        notification.message_kk or ""
-    ).strip():
-        raise ValidationError({"message_translations": ValidationError(
-            TRANSLATION_REQUIRED_MESSAGE, code="translation_required",
-        )})
+    if (
+        not (notification.message_ru or "").strip()
+        or not (notification.message_kk or "").strip()
+    ):
+        raise ValidationError(
+            {
+                "message_translations": ValidationError(
+                    TRANSLATION_REQUIRED_MESSAGE,
+                    code="translation_required",
+                )
+            }
+        )
 
     notification.full_clean(validate_unique=False)
 
     created = True
+    email_enabled = request_email and settings.ROOMLY_EMAIL_ENABLED
     delivery_state = (
-        Notification.DeliveryState.PENDING if settings.ROOMLY_EMAIL_ENABLED
+        Notification.DeliveryState.PENDING
+        if email_enabled
         else Notification.DeliveryState.NOT_REQUESTED
     )
 
@@ -46,10 +56,14 @@ def record_notification(notification: Notification) -> Notification:
         )
 
         if result.booking_id != booking.pk:
-            raise ValidationError({"event_key": ValidationError(
-                _("This event key belongs to another booking."),
-                code="event_mismatch",
-            )})
+            raise ValidationError(
+                {
+                    "event_key": ValidationError(
+                        _("This event key belongs to another booking."),
+                        code="event_mismatch",
+                    )
+                }
+            )
 
     else:
         notification.event_key = None
@@ -57,7 +71,7 @@ def record_notification(notification: Notification) -> Notification:
         notification.save()
         result = notification
 
-    if created and settings.ROOMLY_EMAIL_ENABLED:
+    if created and email_enabled:
         enqueue_on_commit(
             deliver_notification_email,
             event_id=result.event_key or f"notification:{result.pk}",
