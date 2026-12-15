@@ -16,7 +16,7 @@
 The table is the proposed Final contract for the five app owners. Entries marked
 “planned” are handoffs, so check the named card before publishing client examples.
 All paths in the table are relative to `/api/v1/`. List controls `page` and
-`page_size` are shared (bounded sizing is delivered by FIN-API-02).
+`page_size` are shared.
 
 | Model / collection                  | Write input                                                                                                                 | Read output                                                                                                                                                                                          | List filters                                                                                                                      | App owner          |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
@@ -56,7 +56,7 @@ Content-Type: application/json
 
 A list first applies permissions and queryset visibility, then validates and
 applies the resource filters, then uses stable ordering with a unique key, and
-finally counts and paginates the filtered rows. For example, after FIN-API-02,
+finally counts and paginates the filtered rows. For example,
 `GET /api/v1/opening-hours/?space=42&weekday=0&page_size=1` uses
 `(space_id, weekday, pk)` and returns `count`, `next`, `previous` and `results`.
 Keep summaries, timetable responses and downloads in their existing formats.
@@ -110,9 +110,10 @@ navigation. The API actions check permissions independently.
 
 ## Pagination
 
-- Use PageNumberPagination with 20 items per page.
-- Use `?page=2` for the second page.
-- Keep order stable.
+- The default size is 20 items per page. Use `?page=2&page_size=5` to request another size.
+- A positive size over 100 is capped at 100. A missian or invalid size uses 20.
+- The answer contains `count`, `next`, `previous` and `results`.
+- Sort by a stable key before counting and paging the visible, filtered rows.
 
 ## Errors
 
