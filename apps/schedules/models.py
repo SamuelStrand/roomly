@@ -42,6 +42,10 @@ class OpeningHours(AbstractBaseModel):
             models.UniqueConstraint(
                 fields=("space", "weekday"),
                 name="unique_space_weekday",
+                violation_error_code="unique_together",
+                violation_error_message=_(
+                    "Opening hours already exist for this room and weekday."
+                ),
             ),
             models.CheckConstraint(
                 condition=Q(weekday__gte=0, weekday__lte=6),
@@ -71,13 +75,14 @@ class OpeningHours(AbstractBaseModel):
 
         if original is not None:
             if original.space_id != self.space_id:
-                errors["space"] = (
-                    _("The room cannot be changed for an existing opening-hours record.")
+                errors["space"] = _(
+                    "The room cannot be changed for an existing opening-hours record."
                 )
 
             if original.weekday != self.weekday:
                 errors["weekday"] = _(
-                    "The weekday cannot be changed for an existing opening-hours record."
+                    "The weekday cannot be changed for an existing "
+                    "opening-hours record."
                 )
 
         valid_hours = (
@@ -110,8 +115,8 @@ class OpeningHours(AbstractBaseModel):
                     local_start.time() < self.opens_at
                     or local_end.time() > self.closes_at
                 ):
-                    errors["opens_at"] = (
-                        _("The proposed opening hours conflict with an active booking.")
+                    errors["opens_at"] = _(
+                        "The proposed opening hours conflict with an active booking."
                     )
                     break
 
@@ -136,8 +141,12 @@ class BlockedPeriod(AbstractBaseModel):
     start_time = models.DateTimeField(_("Start time"))
     end_time = models.DateTimeField(_("End time"))
     reason = models.CharField(_("Reason (English)"), max_length=REASON_MAX_LEN)
-    reason_ru = models.CharField(_("Reason (Russian)"), max_length=REASON_MAX_LEN, blank=True, default="")
-    reason_kk = models.CharField(_("Reason (Kazakh)"), max_length=REASON_MAX_LEN, blank=True, default="")
+    reason_ru = models.CharField(
+        _("Reason (Russian)"), max_length=REASON_MAX_LEN, blank=True, default=""
+    )
+    reason_kk = models.CharField(
+        _("Reason (Kazakh)"), max_length=REASON_MAX_LEN, blank=True, default=""
+    )
 
     class Meta:
         """Database configuration for blocked periods."""
@@ -164,37 +173,37 @@ class BlockedPeriod(AbstractBaseModel):
         super().clean()
         errors: dict[str, str] = {}
 
-        if (
-            self.start_time is not None
-            and self.end_time is not None
-            and self.start_time >= self.end_time
-        ):
-            errors["end_time"] = _("End time must be later than start time.")
-
         if not self.reason or not self.reason.strip():
             errors["reason"] = _("Reason cannot be blank.")
 
-        valid_interval = (
-            self.space_id is not None
-            and self.start_time is not None
-            and self.end_time is not None
-            and self.start_time < self.end_time
-        )
+        start = self.start_time
+        end = self.end_time
+        if start is not None and timezone.is_naive(start):
+            errors["start_time"] = _("Include a time zone offset.")
+        if end is not None and timezone.is_naive(end):
+            errors["end_time"] = _("Include a time zone offset.")
 
-        if valid_interval:
-            from apps.bookings.models import Booking
+        if (
+            start is not None
+            and end is not None
+            and "start_time" not in errors
+            and "end_time" not in errors
+        ):
+            if start >= end:
+                errors["end_time"] = _("End time must be later than start time.")
 
-            now = timezone.now()
-            overlapping_bookings = Booking.objects.filter(
-                space_id=self.space_id,
-                status__in=Booking.ACTIVE_STATUSES,
-                start_time__lt=self.end_time,
-                end_time__gt=max(now, self.start_time),
-            )
+            elif self.space_id is not None:
+                from apps.bookings.models import Booking
 
-            if overlapping_bookings.exists():
-                errors["start_time"] = _("This blocked period overlaps an active booking.")
-
+                if Booking.objects.filter(
+                    space_id=self.space_id,
+                    status__in=Booking.ACTIVE_STATUSES,
+                    start_time__lt=end,
+                    end_time__gt=max(timezone.now(), start),
+                ).exists():
+                    errors["start_time"] = _(
+                        "This blocked period overlaps an active booking."
+                    )
         if errors:
             raise ValidationError(errors)
 

@@ -137,3 +137,15 @@ msgstr "Комнаты без часов работы на дату %(date)s:"
 
 msgid "These opening hours are used by an active booking."
 msgstr "Эти часы работы нужны для активного бронирования."
+
+msgid "Choose an active room and a future weekday."
+msgstr "Выберите активную комнату и будущий будний день."
+
+msgid "The room must be open from noon to 14:00."
+msgstr "Комната должна быть открыта с 12:00 до 14:00."
+
+msgid "The maintenance slot is busy."
+msgstr "Время обслуживания занято."
+
+msgid "Opening hours already exist for this room and weekday."
+msgstr "Для этой комнаты уже заданы часы работы на этот день недели."

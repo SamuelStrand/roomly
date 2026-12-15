@@ -28,13 +28,13 @@ class Building(AbstractBaseModel):
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
-    name_ru=CharField(
+    name_ru = CharField(
         verbose_name=_("Name (Russian)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
         default="",
     )
-    name_kk=CharField(
+    name_kk = CharField(
         verbose_name=_("Name (Kazakh)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
@@ -58,13 +58,13 @@ class SpaceType(AbstractBaseModel):
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
-    name_ru=CharField(
+    name_ru = CharField(
         verbose_name=_("Name (Russian)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
         default="",
     )
-    name_kk=CharField(
+    name_kk = CharField(
         verbose_name=_("Name (Kazakh)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
@@ -88,13 +88,13 @@ class Equipment(AbstractBaseModel):
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
-    name_ru=CharField(
+    name_ru = CharField(
         verbose_name=_("Name (Russian)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
         default="",
     )
-    name_kk=CharField(
+    name_kk = CharField(
         verbose_name=_("Name (Kazakh)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
@@ -129,18 +129,18 @@ class Space(AbstractBaseModel):
         verbose_name=_("Name"),
         max_length=NAME_MAX_LENGTH,
     )
-    name_ru=CharField(
-            verbose_name=_("Name (Russian)"),
-            max_length=NAME_MAX_LENGTH,
-            blank=True,
-            default="",
-        )
-    name_kk=CharField(
-            verbose_name=_("Name (Kazakh)"),
-            max_length=NAME_MAX_LENGTH,
-            blank=True,
-            default="",
-        )
+    name_ru = CharField(
+        verbose_name=_("Name (Russian)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
+    name_kk = CharField(
+        verbose_name=_("Name (Kazakh)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
     number = CharField(
         verbose_name=_("Number"),
         max_length=NUMBER_MAX_LENGTH,

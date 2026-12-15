@@ -2,9 +2,15 @@ from django.core.exceptions import NON_FIELD_ERRORS
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError
 from django.db.models.deletion import ProtectedError
+from django.http import Http404
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
-from rest_framework.exceptions import APIException, ErrorDetail, ValidationError
+from rest_framework.exceptions import (
+    APIException,
+    ErrorDetail,
+    ValidationError,
+    NotFound,
+)
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.status import HTTP_409_CONFLICT, HTTP_503_SERVICE_UNAVAILABLE
@@ -112,6 +118,8 @@ def api_exception_handler(
     """Handle API errors."""
     if isinstance(exc, DjangoValidationError):
         exc = ValidationError(django_validation_detail(exc))
+    elif isinstance(exc, Http404):
+        exc = NotFound(_("Resource not found."))
     elif isinstance(exc, ProtectedError):
         exc = Conflict(
             _("This record is referenced by other records."), code="protected"

@@ -5,7 +5,6 @@ from rest_framework.views import APIView
 from apps.bookings.models import Booking
 from apps.bookings.services import is_manager
 
-
 MANAGER_ACTIONS = ("approve", "reject", "complete")
 
 

@@ -24,22 +24,38 @@ EQUIPMENT = {
 # (building, number, floor, capacity, type, (name, Russian, Kazakh), equipment)
 ROOMS = (
     (
-        "Main building", "101", 1, 120, "Lecture hall",
+        "Main building",
+        "101",
+        1,
+        120,
+        "Lecture hall",
         ("Big lecture hall", "Большая аудитория", "Үлкен дәріс залы"),
         ("Projector", "Whiteboard"),
     ),
     (
-        "Main building", "204", 2, 25, "Computer lab",
+        "Main building",
+        "204",
+        2,
+        25,
+        "Computer lab",
         ("Programming lab", "Класс программирования", "Бағдарламалау сыныбы"),
         ("Computers", "Projector"),
     ),
     (
-        "Main building", "305", 3, 10, "Meeting room",
+        "Main building",
+        "305",
+        3,
+        10,
+        "Meeting room",
         ("Dean's meeting room", "Переговорная деканата", "Деканат кеңес бөлмесі"),
         ("Video conferencing", "Whiteboard"),
     ),
     (
-        "Library", "12", 1, 8, "Meeting room",
+        "Library",
+        "12",
+        1,
+        8,
+        "Meeting room",
         ("Group study room", "Комната для групповой работы", "Топтық жұмыс бөлмесі"),
         ("Whiteboard",),
     ),
@@ -87,7 +103,9 @@ class Command(BaseCommand):
                 },
             )
             for item in items:
-                SpaceEquipment.objects.get_or_create(space=room, equipment=equipment[item])
+                SpaceEquipment.objects.get_or_create(
+                    space=room, equipment=equipment[item]
+                )
 
         self.stdout.write(
             self.style.SUCCESS(

@@ -94,10 +94,14 @@ def build_inventory_csv(filters: dict[str, Any]) -> str:
         )
         writer.writerow(
             (
-                safe_cell(get_translated_value(instance=room.building, field_name="name")),
+                safe_cell(
+                    get_translated_value(instance=room.building, field_name="name")
+                ),
                 safe_cell(room.number),
                 safe_cell(get_translated_value(instance=room, field_name="name")),
-                safe_cell(get_translated_value(instance=room.space_type, field_name="name")),
+                safe_cell(
+                    get_translated_value(instance=room.space_type, field_name="name")
+                ),
                 room.floor,
                 room.capacity,
                 _("Yes") if room.is_active else _("No"),
