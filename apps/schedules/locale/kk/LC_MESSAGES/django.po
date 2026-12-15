@@ -146,3 +146,6 @@ msgstr "Бөлме сағат 12:00-ден 14:00-ге дейін ашық бол
 
 msgid "The maintenance slot is busy."
 msgstr "Қызмет көрсету уақыты бос емес."
+
+msgid "Opening hours already exist for this room and weekday."
+msgstr "Бұл бөлме үшін аптаның осы күніндегі жұмыс уақыты белгіленген."
