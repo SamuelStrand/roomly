@@ -53,21 +53,9 @@ router.register(
     viewset=BookingViewSet,
     basename="booking",
 )
-router.register(
-    prefix="buildings",
-    viewset=BuildingViewSet,
-    basename="building"
-)
-router.register(
-    prefix="space-types",
-    viewset=SpaceTypeViewSet,
-    basename="space-type"
-)
-router.register(
-    prefix="equipment",
-    viewset=EquipmentViewSet,
-    basename="equipment"
-)
+router.register(prefix="buildings", viewset=BuildingViewSet, basename="building")
+router.register(prefix="space-types", viewset=SpaceTypeViewSet, basename="space-type")
+router.register(prefix="equipment", viewset=EquipmentViewSet, basename="equipment")
 router.register(
     prefix="spaces/exports",
     viewset=SpaceExportViewSet,
@@ -95,7 +83,8 @@ urlpatterns = [
     path(
         "schedules/rooms/<int:space_id>/timetable/email/",
         TimetableViewSet.as_view(
-            {"post": "email"}, permission_classes=(TimetableEmailPermission,),
+            {"post": "email"},
+            permission_classes=(TimetableEmailPermission,),
         ),
         name="room-timetable-email",
     ),
