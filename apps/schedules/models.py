@@ -164,37 +164,35 @@ class BlockedPeriod(AbstractBaseModel):
         super().clean()
         errors: dict[str, str] = {}
 
-        if (
-            self.start_time is not None
-            and self.end_time is not None
-            and self.start_time >= self.end_time
-        ):
-            errors["end_time"] = _("End time must be later than start time.")
-
         if not self.reason or not self.reason.strip():
             errors["reason"] = _("Reason cannot be blank.")
-
-        valid_interval = (
-            self.space_id is not None
-            and self.start_time is not None
-            and self.end_time is not None
-            and self.start_time < self.end_time
-        )
-
-        if valid_interval:
-            from apps.bookings.models import Booking
-
-            now = timezone.now()
-            overlapping_bookings = Booking.objects.filter(
-                space_id=self.space_id,
-                status__in=Booking.ACTIVE_STATUSES,
-                start_time__lt=self.end_time,
-                end_time__gt=max(now, self.start_time),
-            )
-
-            if overlapping_bookings.exists():
-                errors["start_time"] = _("This blocked period overlaps an active booking.")
-
+            
+        start = self.start_time
+        end = self.end_time
+        if start is not None and timezone.is_naive(start):
+            errors["start_time"] = _("Include a time zone offset.")
+        if end is not None and timezone.is_naive(end):
+            errors["end_time"] = _("Include a time zone offset.")
+            
+        if (
+            start is not None
+            and end is not None
+            and "start_time" not in errors
+            and "end_time" not in errors
+        ):
+            if start >= end:
+                errors["end_time"] = _("End time must be later than start time.")
+                
+            elif self.space_id is not None:
+                from apps.bookings.models import Booking
+                
+                if Booking.objects.filter(
+                    space_id=self.space_id,
+                    status__in=Booking.ACTIVE_STATUSES,
+                    start_time__lt=end,
+                    end_time__gt=max(timezone.now(), start),
+                ).exists():
+                    errors["start_time"] = _("This blocked period overlaps an active booking.")
         if errors:
             raise ValidationError(errors)
 
