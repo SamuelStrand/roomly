@@ -14,6 +14,9 @@ Table CustomUser {
   preferred_language varchar(2) [not null]
   is_active boolean [not null]
   is_staff boolean [not null]
+  indexes {
+    (`lower(trim(email))`) [unique]
+  }
 }
 
 Table Building {
