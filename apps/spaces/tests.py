@@ -8,9 +8,10 @@ from uuid import uuid4
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.management import call_command
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Model
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
 from kombu.exceptions import OperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -401,15 +402,80 @@ class SpaceTests(APITestCase):
         self.assertEqual(response.status_code, 204)
         self.assertFalse(Space.objects.filter(pk=room_id).exists())
 
+    def test_link_filters(self) -> None:
+        """?space=&equipment= returns the exact pair; bad ids give 400."""
+        SpaceEquipment.objects.create(space=self.room, equipment=self.board)
+        self.sign_in(self.operator)
+        ids = self.get_ids(
+            "/api/v1/space-equipment/",
+            space=self.room.pk,
+            equipment=self.projector.pk,
+        )
+        self.assertEqual(ids, [self.link.pk])
+        response = self.client.get("/api/v1/space-equipment/", {"space": "abc"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_duplicate_link(self) -> None:
+        """The same pair twice is rejected and no row is added."""
+        self.sign_in(self.operator)
+        before = SpaceEquipment.objects.count()
+        response = self.client.post(
+            "/api/v1/space-equipment/",
+            {"space": self.room.pk, "equipment": self.projector.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(SpaceEquipment.objects.count(), before)
+
+    def test_student_does_not_see_inactive_room_links(self) -> None:
+        """Links of an inactive room are hidden even with ?space=."""
+        self.sign_in(self.user)
+        ids = self.get_ids("/api/v1/space-equipment/", space=self.closed_room.pk)
+        self.assertEqual(ids, [])
+
+    def test_room_write_answers_with_detail(self) -> None:
+        """POST validates with the write class and answers like detail GET."""
+        self.sign_in(self.operator)
+        response = self.client.post("/api/v1/spaces/", self.room_data(), format="json")
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        self.assertEqual(data["name_translations"], ROOM_TRANSLATIONS)
+        self.assertEqual(data, self.client.get(f"/api/v1/spaces/{data['id']}/").json())
+
+    def test_room_list_query_count(self) -> None:
+        """The room list needs the same number of queries for 2 and 12 rooms."""
+        self.sign_in(self.operator)
+
+        def count_queries() -> int:
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get("/api/v1/spaces/")
+            return len(queries)
+
+        small = count_queries()
+        for number in range(10):
+            room = Space.objects.create(
+                building=self.main,
+                space_type=self.classroom,
+                name=f"Room {number}",
+                number=f"9{number}",
+                floor=1,
+                capacity=10,
+            )
+            SpaceEquipment.objects.create(space=room, equipment=self.board)
+        self.assertEqual(count_queries(), small)
+
     def test_room_output(self) -> None:
         """Names of the room, building and equipment follow the account language."""
         Space.objects.filter(pk=self.room.pk).update(name_ru="Аудитория 101")
         self.sign_in(self.user, "ru")
 
         response = self.client.get(f"/api/v1/spaces/{self.room.pk}/")
+        data = response.json()
+        for key in ("name_translations", "created_at", "updated_at"):
+            data.pop(key)
 
         self.assertEqual(
-            response.json(),
+            data,
             {
                 "id": self.room.pk,
                 "building": self.main.pk,

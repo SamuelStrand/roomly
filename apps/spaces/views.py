@@ -42,12 +42,16 @@ from apps.spaces.serializers import (
     EquipmentDetailSerializer,
     EquipmentListSerializer,
     EquipmentWriteSerializer,
-    SpaceEquipmentSerializer,
+    SpaceDetailSerializer,
+    SpaceEquipmentFilterSerializer,
+    SpaceEquipmentListSerializer,
+    SpaceEquipmentWriteSerializer,
     SpaceFilterSerializer,
-    SpaceSerializer,
+    SpaceListSerializer,
     SpaceTypeDetailSerializer,
     SpaceTypeListSerializer,
     SpaceTypeWriteSerializer,
+    SpaceWriteSerializer,
 )
 from apps.spaces.tasks import export_room_inventory
 from apps.spaces.usage import get_usage_summary
@@ -129,9 +133,9 @@ class SpaceViewSet(CatalogViewSet):
     """
 
     queryset = Space.objects.all()
-    list_serializer_class = SpaceSerializer
-    detail_serializer_class = SpaceSerializer
-    write_serializer_class = SpaceSerializer
+    list_serializer_class = SpaceListSerializer
+    detail_serializer_class = SpaceDetailSerializer
+    write_serializer_class = SpaceWriteSerializer
 
     def get_queryset(self) -> QuerySet[Space]:
         """Rooms with building, type and equipment, hidden if inactive."""
@@ -204,9 +208,9 @@ class SpaceEquipmentViewSet(CatalogViewSet):
     """
 
     queryset = SpaceEquipment.objects.all()
-    list_serializer_class = SpaceEquipmentSerializer
-    detail_serializer_class = SpaceEquipmentSerializer
-    write_serializer_class = SpaceEquipmentSerializer
+    list_serializer_class = SpaceEquipmentListSerializer
+    detail_serializer_class = SpaceEquipmentListSerializer
+    write_serializer_class = SpaceEquipmentWriteSerializer
 
     def get_queryset(self) -> QuerySet[SpaceEquipment]:
         """Links of active rooms. Staff who see inactive rooms see all links."""
@@ -215,6 +219,25 @@ class SpaceEquipmentViewSet(CatalogViewSet):
         )
         if not can_see_inactive_rooms(self.request.user):
             queryset = queryset.filter(space__is_active=True)
+        return queryset
+
+    def filter_queryset(
+        self,
+        queryset: QuerySet[SpaceEquipment],
+    ) -> QuerySet[SpaceEquipment]:
+        """?space=&eauipment=: validated ids,applied after the visibility rule"""
+        if self.action != "list":
+            return queryset
+        filters = SpaceEquipmentFilterSerializer(
+            data=self.request.query_params.dict(),
+        )
+        filters.is_valid(raise_exception=True)
+        if "space" in filters.validated_data:
+            queryset = queryset.filter(space_id=filters.validated_data["space"])
+        if "equipment" in filters.validated_data:
+            queryset = queryset.filter(
+                equipment_id=filters.validated_data["equipment"],
+            )
         return queryset
 
 
