@@ -17,7 +17,6 @@ from apps.schedules.timetable import build_timetable, get_timetable
 from apps.spaces.models import Space
 from apps.users.language import get_preferred_language
 
-
 DEFAULT_TIMETABLE_DAYS = 7
 
 logger = get_task_logger(__name__)
