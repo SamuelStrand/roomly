@@ -162,9 +162,14 @@ The response reports the selected language in `Content-Language`.
 
 ## API example
 
-- GET `/api/v1/example/?page=2` returns the second page with status 200.
-- POST `/api/v1/example/validate/` checks a JSON body such as `{"number": 1}`
-  and returns the checked data with status 200.
+- GET `/api/v1/example/?page=2` returns the second page with status 200 using `ExampleReadSerializer`.
+- GET `/api/v1/example/?number=2&page_size=1` returns one matching record with `count: 1`.
+- Invalid `number` values, such as `0` or `abc`, return a 400 field error.
+- POST `/api/v1/example/validate/` validates a JSON body such as `{"number": 1}` using `ExampleInputSerializer` and returns the validated data through `ExampleReadSerializer` with status 200.
+- GET `/api/v1/opening-hours/999999/` returns 404 for authorized staff if the resource does not exist. The error code remains `not_found`, while the message depends on the selected language:
+  - EN: Resource not found.
+  - RU: Ресурс не найден.
+  - KK: Ресурс табылмады.
 
 Sign in through the admin to get a session. Send the CSRF token in the
 `X-CSRFToken` header for the POST request.
