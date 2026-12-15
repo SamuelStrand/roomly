@@ -34,13 +34,11 @@ class ContractExampleViewSet(ListModelMixin, GenericViewSet):
         return [{"number": number} for number in range(1, 22)]
 
     def filter_queryset(
-        self, 
+        self,
         queryset: list[dict[str, int]],
     ) -> list[dict[str, int]]:
         """Check the optional number before paging the rows."""
-        filters = ExampleInputSerializer(
-            data = self.request.query_params, partial=True
-        )
+        filters = ExampleInputSerializer(data=self.request.query_params, partial=True)
         filters.is_valid(raise_exception=True)
         number = filters.validated_data.get("number")
 
@@ -57,6 +55,6 @@ class ContractExampleViewSet(ListModelMixin, GenericViewSet):
         return Response(
             ExampleReadSerializer(
                 serializer.validated_data,
-                contexr=self.get_serializer_context(),
+                context=self.get_serializer_context(),
             ).data
         )

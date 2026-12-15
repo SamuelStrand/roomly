@@ -1,5 +1,6 @@
 from rest_framework.pagination import PageNumberPagination
 
+
 class RoomlyPagination(PageNumberPagination):
     """Set a default and a limit for list pages."""
 

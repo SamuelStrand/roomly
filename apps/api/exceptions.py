@@ -6,9 +6,9 @@ from django.http import Http404
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import (
-    APIException, 
-    ErrorDetail, 
-    ValidationError, 
+    APIException,
+    ErrorDetail,
+    ValidationError,
     NotFound,
 )
 from rest_framework.response import Response
@@ -119,7 +119,7 @@ def api_exception_handler(
     if isinstance(exc, DjangoValidationError):
         exc = ValidationError(django_validation_detail(exc))
     elif isinstance(exc, Http404):
-        exc=NotFound(_("Resource not found."))
+        exc = NotFound(_("Resource not found."))
     elif isinstance(exc, ProtectedError):
         exc = Conflict(
             _("This record is referenced by other records."), code="protected"
