@@ -3,7 +3,7 @@ from typing import Any
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import QuerySet
+from django.db.models import ForeignKey, QuerySet
 from django.http import HttpRequest
 from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
@@ -13,6 +13,7 @@ from apps.abstracts.translations import (
     TranslatedFieldsFormMixin,
     get_translated_value,
 )
+from apps.bookings.models import Booking
 from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
 
@@ -23,6 +24,14 @@ class NotificationAdminForm(TranslatedFieldsFormMixin, forms.ModelForm):
     """Ask for all three texts when operators add a notice."""
 
     translated_fields = ("message",)
+
+    def clean(self) -> dict[str, Any]:
+        """Set the applicant before Django checks the model."""
+        data = super().clean()
+        booking = data.get("booking")
+        if booking is not None:
+            self.instance.recipient_id = booking.user_id
+        return data
 
 
 @admin.register(Notification)
@@ -42,7 +51,7 @@ class NotificationAdmin(ModelAdmin):
     list_display_links = ("id",)
     list_filter = ("is_read", "recipient")
     search_fields = ("message", "message_ru", "message_kk", "recipient__email")
-    autocomplete_fields = ("recipient", "booking")
+    autocomplete_fields = ("booking",)
     list_select_related = ("recipient", "booking")
     ordering = ("-created_at",)
     list_per_page = 50
@@ -114,7 +123,6 @@ class NotificationAdmin(ModelAdmin):
             {
                 "classes": ("tab",),
                 "fields": (
-                    "recipient",
                     "booking",
                     "message",
                     "message_ru",
@@ -153,7 +161,28 @@ class NotificationAdmin(ModelAdmin):
             )
         return fields
 
-    def save_model(self, request, obj, form, change) -> None:
+    def formfield_for_foreignkey(
+        self, db_field: ForeignKey, request: HttpRequest, **kwargs: object
+    ) -> forms.Field | None:
+        """Use the same booking access for submitted IDs."""
+
+        if db_field.name == "booking":
+            booking_admin = self.admin_site.get_model_admin(Booking)
+            if booking_admin.has_view_permission(request):
+                kwargs["queryset"] = booking_admin.get_queryset(request).filter(
+                    deleted_at__isnull=True
+                )
+            else:
+                kwargs["queryset"] = Booking.objects.none()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(
+        self,
+        request: HttpRequest,
+        obj: Notification,
+        form: forms.ModelForm,
+        change: bool,
+    ) -> None:
         """Use shared add path and update only editable fields."""
         if change:
             obj.save(update_fields=("is_read", "updated_at"))
