@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Model, QuerySet
 from django.utils.translation import gettext_lazy as _
@@ -27,7 +29,7 @@ class SchedulePermission(BasePermission):
     """Restrict schedule access to staff users with the required model permissions."""
 
     message = _("You do not have permission to access this schedule.")
-    actions = {
+    actions: ClassVar[dict[str, str]] = {
         "GET": "view",
         "HEAD": "view",
         "OPTIONS": "view",

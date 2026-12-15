@@ -19,7 +19,8 @@ def enqueue_on_commit(
     def publish() -> None:
         try:
             result = task.delay(*task_args)
-        except Exception as exc:
+        # Log any task error so the next callback can run.
+        except Exception as exc:  # noqa: BLE001
             logger.error(
                 "event=task_enqueue_failed task=%s event_id=%s error_type=%s",
                 task.name,

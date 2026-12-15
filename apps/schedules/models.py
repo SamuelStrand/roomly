@@ -76,8 +76,7 @@ class OpeningHours(AbstractBaseModel):
         if original is not None:
             if original.space_id != self.space_id:
                 errors["space"] = _(
-                    "The room cannot be changed for an existing "
-                    "opening-hours record."
+                    "The room cannot be changed for an existing opening-hours record."
                 )
 
             if original.weekday != self.weekday:
@@ -116,8 +115,8 @@ class OpeningHours(AbstractBaseModel):
                     local_start.time() < self.opens_at
                     or local_end.time() > self.closes_at
                 ):
-                    errors["opens_at"] = (
-                        _("The proposed opening hours conflict with an active booking.")
+                    errors["opens_at"] = _(
+                        "The proposed opening hours conflict with an active booking."
                     )
                     break
 
