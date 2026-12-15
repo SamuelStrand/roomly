@@ -18,7 +18,6 @@ from apps.bookings.tasks import NOTICE_TEMPLATES
 from apps.bookings.test_actions import REASON
 from apps.bookings.test_api import (
     LIST_URL,
-    PURPOSE,
     BookingApiFixture,
     detail_url,
 )
