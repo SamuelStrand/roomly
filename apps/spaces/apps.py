@@ -5,8 +5,8 @@ from django.utils.translation import gettext_lazy as _
 class SpacesConfig(AppConfig):
     """Configure the spaces application."""
 
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'apps.spaces'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "apps.spaces"
     verbose_name = _("Spaces")
 
     def ready(self) -> None:

@@ -8,9 +8,10 @@ from uuid import uuid4
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.management import call_command
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Model
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
 from kombu.exceptions import OperationalError
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -119,8 +120,10 @@ class CatalogTests(APITestCase):
                     detail_url, {"name_translations": NEW_TRANSLATIONS}, format="json"
                 )
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json(), {"id": record_id, "name": "Library"})
-
+                data = response.json()
+                self.assertEqual((data["id"], data["name"]), (record_id, "Library"))
+                self.assertEqual(data["name_translations"], NEW_TRANSLATIONS)
+                self.assertEqual(data, self.client.get(detail_url).json())
                 response = self.client.delete(detail_url)
                 self.assertEqual(response.status_code, 204)
                 self.assertFalse(model.objects.filter(pk=record_id).exists())
@@ -138,6 +141,49 @@ class CatalogTests(APITestCase):
 
                 self.assertEqual(response.json()["name"], name)
                 self.assertEqual(old_response.json()["name"], "Library")
+
+    def test_name_filter(self) -> None:
+        """?name= searches the displayed name in EN, RU and KK; count follows."""
+        self.create_record(Building)
+        Building.objects.create(name="Sport hall", name_ru="Спортзал", name_kk="")
+        cases = (
+            ("en", "main", ["Main building"]),
+            ("ru", "Главный", ["Главный корпус"]),
+            ("kk", "ғимарат", ["Бас ғимарат"]),
+            # Empty Kazakh name: the English fallback is searched.
+            ("kk", "sport", ["Sport hall"]),
+        )
+        for language, text, names in cases:
+            with self.subTest(language=language, text=text):
+                self.sign_in(self.user, language)
+                response = self.client.get("/api/v1/buildings/", {"name": text})
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertEqual([row["name"] for row in data["results"]], names)
+                self.assertEqual(data["count"], len(names))
+
+    def test_lookup_list_and_detail_classes(self) -> None:
+        """The list is short, the detail adds translations, input is write only."""
+        building = self.create_record(Building)
+        self.sign_in(self.user)
+        row = self.client.get("/api/v1/buildings/").json()["results"][0]
+        detail = self.client.get(f"/api/v1/buildings/{building.pk}/").json()
+        self.assertEqual(set(row), {"id", "name"})
+        self.assertEqual(detail["name_translations"], TRANSLATIONS)
+
+    def test_student_cannot_write_lookups(self) -> None:
+        """A student gets 403 on POST; a malformed translation is a field error."""
+        self.sign_in(self.user)
+        response = self.client.post(
+            "/api/v1/buildings/", {"name_translations": TRANSLATIONS}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+        self.sign_in(self.operator)
+        response = self.client.post(
+            "/api/v1/buildings/", {"name_translations": {"en": "X"}}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("name_translations", response.json()["errors"])
 
     def test_saved_translations(self) -> None:
         """POST stores all three versions in the model fields."""
@@ -198,7 +244,9 @@ class CatalogTests(APITestCase):
                 response = self.client.delete(f"{url}{record.pk}/")
 
                 self.assertEqual(response.status_code, 409)
-                self.assertEqual(self.get_error_codes(response), {"detail": "protected"})
+                self.assertEqual(
+                    self.get_error_codes(response), {"detail": "protected"}
+                )
                 self.assertTrue(model.objects.filter(pk=record.pk).exists())
 
     def test_regular_account(self) -> None:
@@ -261,6 +309,7 @@ class CatalogTests(APITestCase):
         )
         self.assertEqual(response.status_code, 405)
 
+
 ROOM_TRANSLATIONS = {"en": "Lecture hall", "ru": "Лекционный зал", "kk": "Дәрісхана"}
 
 
@@ -309,7 +358,9 @@ class SpaceTests(APITestCase):
             capacity=10,
             is_active=False,
         )
-        cls.link = SpaceEquipment.objects.create(space=cls.room, equipment=cls.projector)
+        cls.link = SpaceEquipment.objects.create(
+            space=cls.room, equipment=cls.projector
+        )
         SpaceEquipment.objects.create(space=cls.closed_room, equipment=cls.board)
 
     def room_data(self, **values: Any) -> dict[str, Any]:
@@ -351,15 +402,80 @@ class SpaceTests(APITestCase):
         self.assertEqual(response.status_code, 204)
         self.assertFalse(Space.objects.filter(pk=room_id).exists())
 
+    def test_link_filters(self) -> None:
+        """?space=&equipment= returns the exact pair; bad ids give 400."""
+        SpaceEquipment.objects.create(space=self.room, equipment=self.board)
+        self.sign_in(self.operator)
+        ids = self.get_ids(
+            "/api/v1/space-equipment/",
+            space=self.room.pk,
+            equipment=self.projector.pk,
+        )
+        self.assertEqual(ids, [self.link.pk])
+        response = self.client.get("/api/v1/space-equipment/", {"space": "abc"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_duplicate_link(self) -> None:
+        """The same pair twice is rejected and no row is added."""
+        self.sign_in(self.operator)
+        before = SpaceEquipment.objects.count()
+        response = self.client.post(
+            "/api/v1/space-equipment/",
+            {"space": self.room.pk, "equipment": self.projector.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(SpaceEquipment.objects.count(), before)
+
+    def test_student_does_not_see_inactive_room_links(self) -> None:
+        """Links of an inactive room are hidden even with ?space=."""
+        self.sign_in(self.user)
+        ids = self.get_ids("/api/v1/space-equipment/", space=self.closed_room.pk)
+        self.assertEqual(ids, [])
+
+    def test_room_write_answers_with_detail(self) -> None:
+        """POST validates with the write class and answers like detail GET."""
+        self.sign_in(self.operator)
+        response = self.client.post("/api/v1/spaces/", self.room_data(), format="json")
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        self.assertEqual(data["name_translations"], ROOM_TRANSLATIONS)
+        self.assertEqual(data, self.client.get(f"/api/v1/spaces/{data['id']}/").json())
+
+    def test_room_list_query_count(self) -> None:
+        """The room list needs the same number of queries for 2 and 12 rooms."""
+        self.sign_in(self.operator)
+
+        def count_queries() -> int:
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get("/api/v1/spaces/")
+            return len(queries)
+
+        small = count_queries()
+        for number in range(10):
+            room = Space.objects.create(
+                building=self.main,
+                space_type=self.classroom,
+                name=f"Room {number}",
+                number=f"9{number}",
+                floor=1,
+                capacity=10,
+            )
+            SpaceEquipment.objects.create(space=room, equipment=self.board)
+        self.assertEqual(count_queries(), small)
+
     def test_room_output(self) -> None:
         """Names of the room, building and equipment follow the account language."""
         Space.objects.filter(pk=self.room.pk).update(name_ru="Аудитория 101")
         self.sign_in(self.user, "ru")
 
         response = self.client.get(f"/api/v1/spaces/{self.room.pk}/")
+        data = response.json()
+        for key in ("name_translations", "created_at", "updated_at"):
+            data.pop(key)
 
         self.assertEqual(
-            response.json(),
+            data,
             {
                 "id": self.room.pk,
                 "building": self.main.pk,
@@ -484,7 +600,9 @@ class SpaceTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.get_error_codes(response), {"non_field_errors": ["unique"]})
+        self.assertEqual(
+            self.get_error_codes(response), {"non_field_errors": ["unique"]}
+        )
 
         response = self.client.patch(
             f"/api/v1/space-equipment/{self.link.pk}/",
@@ -536,6 +654,7 @@ class SpaceTests(APITestCase):
                 self.assertEqual(response.status_code, 403)
         self.room.refresh_from_db()
         self.assertEqual(self.room.capacity, 30)
+
 
 CATALOG_URL = "/api/v1/spaces/catalog/"
 LOCAL_CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
@@ -610,7 +729,9 @@ class CatalogCacheTests(APITestCase):
         """The second read comes from the cache, the database is read once."""
         self.sign_in(self.user)
 
-        with patch.object(catalog, "build_catalog", wraps=catalog.build_catalog) as build:
+        with patch.object(
+            catalog, "build_catalog", wraps=catalog.build_catalog
+        ) as build:
             first = self.get_catalog()
             second = self.get_catalog()
 
@@ -678,7 +799,9 @@ class CatalogCacheTests(APITestCase):
         refresh_catalog_cache(generation)
         for language in ("en", "ru", "kk"):
             with self.subTest(language=language):
-                self.assertIsNotNone(cache.get(catalog.catalog_key(generation, language)))
+                self.assertIsNotNone(
+                    cache.get(catalog.catalog_key(generation, language))
+                )
 
     def test_redis_unavailable(self) -> None:
         """Without Redis the catalog is read from the database."""
@@ -691,6 +814,7 @@ class CatalogCacheTests(APITestCase):
             data = self.get_catalog()
 
         self.assertEqual([room["id"] for room in data], [self.room.pk])
+
 
 EXPORTS_URL = "/api/v1/spaces/exports/"
 
@@ -805,12 +929,30 @@ class SpaceExportTests(APITestCase):
         rows = self.download(job_id)
         self.assertEqual(
             rows[0],
-            ["Building", "Number", "Name", "Type", "Floor", "Capacity", "Active", "Equipment"],
+            [
+                "Building",
+                "Number",
+                "Name",
+                "Type",
+                "Floor",
+                "Capacity",
+                "Active",
+                "Equipment",
+            ],
         )
         self.assertEqual(
             rows[1:],
             [
-                ["Main", "101", "'=SUM(A1)", "Classroom", "1", "40", "Yes", "Projector"],
+                [
+                    "Main",
+                    "101",
+                    "'=SUM(A1)",
+                    "Classroom",
+                    "1",
+                    "40",
+                    "Yes",
+                    "Projector",
+                ],
                 ["Main", "103", "Closed hall", "Classroom", "-1", "80", "No", ""],
             ],
         )
@@ -818,7 +960,9 @@ class SpaceExportTests(APITestCase):
     def test_filters_and_language(self) -> None:
         """is_active and equipment filters, names in the requester's language."""
         self.sign_in(self.operator, "ru")
-        job_id = self.request_export({"is_active": True, "equipment": self.projector.pk})
+        job_id = self.request_export(
+            {"is_active": True, "equipment": self.projector.pk}
+        )
         export_room_inventory(job_id)
 
         rows = self.download(job_id)
@@ -833,7 +977,9 @@ class SpaceExportTests(APITestCase):
         response = self.client.post(EXPORTS_URL, {"min_capacity": 0}, format="json")
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.get_error_codes(response), {"min_capacity": ["min_value"]})
+        self.assertEqual(
+            self.get_error_codes(response), {"min_capacity": ["min_value"]}
+        )
 
     def test_other_user_cannot_see_job(self) -> None:
         """Another operator gets 404 for status and download."""
@@ -857,7 +1003,9 @@ class SpaceExportTests(APITestCase):
 
         response = self.client.get(f"{EXPORTS_URL}{job_id}/download/")
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["errors"]["detail"]["code"], "export_not_ready")
+        self.assertEqual(
+            response.json()["errors"]["detail"]["code"], "export_not_ready"
+        )
 
     def test_job_expires(self) -> None:
         """The job is saved for 15 minutes, after that it is 404."""
@@ -879,11 +1027,14 @@ class SpaceExportTests(APITestCase):
         export_room_inventory(job_id)
 
         self.operator.user_permissions.add(
-            Permission.objects.get(content_type__app_label="spaces", codename="view_space")
+            Permission.objects.get(
+                content_type__app_label="spaces", codename="view_space"
+            )
         )
         response = self.client.get(f"{EXPORTS_URL}{job_id}/")
         self.assertEqual(
-            response.json(), {"job_id": job_id, "status": "failed", "error": "forbidden"}
+            response.json(),
+            {"job_id": job_id, "status": "failed", "error": "forbidden"},
         )
         response = self.client.get(f"{EXPORTS_URL}{job_id}/download/")
         self.assertEqual(response.json()["errors"]["detail"]["code"], "export_failed")
@@ -893,13 +1044,17 @@ class SpaceExportTests(APITestCase):
         self.sign_in(self.operator)
         with (
             patch.object(export_room_inventory, "delay", side_effect=OperationalError),
-            patch("apps.spaces.views.delete_export", wraps=exports.delete_export) as delete,
+            patch(
+                "apps.spaces.views.delete_export", wraps=exports.delete_export
+            ) as delete,
             self.assertLogs("apps.spaces.views", level="ERROR"),
         ):
             response = self.client.post(EXPORTS_URL, {}, format="json")
 
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["errors"]["detail"]["code"], "service_unavailable")
+        self.assertEqual(
+            response.json()["errors"]["detail"]["code"], "service_unavailable"
+        )
         job_id = delete.call_args.args[0]
         self.assertIsNone(exports.get_export(job_id))
 
@@ -926,6 +1081,7 @@ class SpaceExportTests(APITestCase):
         self.assertEqual(response.status_code, 429)
         self.assertIn("Retry-After", response)
 
+
 USAGE_URL = "/api/v1/spaces/usage-summary/"
 TODAY = date(2026, 12, 10)
 
@@ -946,7 +1102,9 @@ class UsageSummaryTests(APITestCase):
             is_staff=True,
         )
         cls.operator.user_permissions.add(
-            Permission.objects.get(content_type__app_label="spaces", codename="view_space")
+            Permission.objects.get(
+                content_type__app_label="spaces", codename="view_space"
+            )
         )
         cls.student = CustomUser.objects.create_user(
             email="student@example.com", full_name="Student", password=PASSWORD
@@ -954,10 +1112,20 @@ class UsageSummaryTests(APITestCase):
         main = Building.objects.create(name="Main")
         classroom = SpaceType.objects.create(name="Classroom")
         cls.room = Space.objects.create(
-            building=main, space_type=classroom, name="A", number="101", floor=1, capacity=30
+            building=main,
+            space_type=classroom,
+            name="A",
+            number="101",
+            floor=1,
+            capacity=30,
         )
         cls.empty_room = Space.objects.create(
-            building=main, space_type=classroom, name="B", number="102", floor=1, capacity=30
+            building=main,
+            space_type=classroom,
+            name="B",
+            number="102",
+            floor=1,
+            capacity=30,
         )
 
     def setUp(self) -> None:
@@ -986,8 +1154,12 @@ class UsageSummaryTests(APITestCase):
 
     def test_window_and_statuses(self) -> None:
         """Approved and completed in the 7 previous dates are counted, the rest not."""
-        self.book(TODAY - timedelta(days=7), Booking.Status.APPROVED, hour=0)  # first day
-        self.book(TODAY - timedelta(days=1), Booking.Status.COMPLETED, hour=23)  # last day
+        self.book(
+            TODAY - timedelta(days=7), Booking.Status.APPROVED, hour=0
+        )  # first day
+        self.book(
+            TODAY - timedelta(days=1), Booking.Status.COMPLETED, hour=23
+        )  # last day
         self.book(TODAY - timedelta(days=3), Booking.Status.APPROVED)
         self.book(TODAY - timedelta(days=8), Booking.Status.APPROVED)  # too old
         self.book(TODAY, Booking.Status.APPROVED, hour=6)  # today isn't complete
@@ -1002,7 +1174,9 @@ class UsageSummaryTests(APITestCase):
 
         summary = usage.build_usage_summary()
 
-        self.assertEqual(summary["window"], {"start": "2026-12-03", "end": "2026-12-09"})
+        self.assertEqual(
+            summary["window"], {"start": "2026-12-03", "end": "2026-12-09"}
+        )
         self.assertEqual(self.counts(summary), {self.room.pk: 3, self.empty_room.pk: 0})
         self.assertEqual(summary["total_bookings"], 3)
 
@@ -1076,6 +1250,7 @@ class UsageSummaryTests(APITestCase):
             build_room_usage_summary.name,
         )
 
+
 @override_settings(CACHES=LOCAL_CACHE)
 class SpacesTranslationTests(APITestCase):
     """Labels, messages, export headers and demo data in EN, RU and KK."""
@@ -1122,7 +1297,9 @@ class SpacesTranslationTests(APITestCase):
             {language: item["building"]["name"] for language, item in room.items()},
             {"en": "Library", "ru": "Библиотека", "kk": "Кітапхана"},
         )
-        self.assertEqual(len({(item["id"], item["number"]) for item in room.values()}), 1)
+        self.assertEqual(
+            len({(item["id"], item["number"]) for item in room.values()}), 1
+        )
 
     def test_validation_message(self) -> None:
         """A duplicate room number is explained in the user's language."""
