@@ -5,10 +5,12 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from apps.abstracts.translations import TranslatedFieldsSerializerMixin
+from apps.abstracts.translations import (
+    TranslatedFieldsSerializerMixin,
+    TranslatedTextField,
+)
 from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.spaces.locking import save_with_locks
-
 
 MIN_TIMETABLE_DAYS = 1
 MAX_TIMETABLE_DAYS = 14
@@ -31,14 +33,14 @@ class ScheduleSerializer(serializers.ModelSerializer):
         return instance
 
 
-class OpeningHoursSerializer(ScheduleSerializer):
-    """Serialize opening hours, including the human-readable weekday label."""
-
+class OpeningHoursReadSerializer(serializers.ModelSerializer):
+    """Show the hours and the day name."""
+    
     weekday_label = serializers.CharField(
         source="get_weekday_display",
         read_only=True,
     )
-
+    
     class Meta:
         model = OpeningHours
         fields = (
@@ -49,6 +51,15 @@ class OpeningHoursSerializer(ScheduleSerializer):
             "opens_at",
             "closes_at",
         )
+        read_only_fields = fields
+        
+
+class OpeningHoursWriteSerializer(ScheduleSerializer):
+    """Read the hours to save."""
+    
+    class Meta:
+        model = OpeningHours
+        fields = ("space", "weekday", "opens_at", "closes_at")
         validators = []
 
 
@@ -76,11 +87,28 @@ class AwareDateTimeField(serializers.DateTimeField):
         return super().enforce_timezone(value)
 
 
-class BlockedPeriodSerializer(
+class BlockedPeriodReadSerializer(serializers.ModelSerializer):
+    """Show the reason in one language."""
+    
+    reason = TranslatedTextField()
+    
+    class Meta:
+        model = BlockedPeriod
+        fields = (
+            "id",
+            "space",
+            "start_time",
+            "end_time",
+            "reason",
+        )
+        read_only_fields = fields
+
+
+class BlockedPeriodWriteSerializer(
     TranslatedFieldsSerializerMixin,
     ScheduleSerializer,
 ):
-    """Serialize blocked periods and their translated reasons."""
+    """Read the block and its three reasons."""
 
     start_time = AwareDateTimeField()
     end_time = AwareDateTimeField()
@@ -115,7 +143,7 @@ class TimetableWindow(serializers.Serializer):
     )
     
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        """Check the exclusive end before adding days."""
+        """Check the end date before adding days"""
         
         start = attrs["start"]
         days = attrs["days"]
@@ -124,3 +152,11 @@ class TimetableWindow(serializers.Serializer):
                 {"start": _("The date is outside the supported range.")}
             )
         return attrs
+    
+    
+class TimetableQuery(TimetableWindow):
+    """Read the GET query."""
+    
+
+class TimetableEmailInput(TimetableWindow):
+    """Read the POST body."""

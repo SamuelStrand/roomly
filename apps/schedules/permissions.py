@@ -4,6 +4,7 @@ from rest_framework.permissions import BasePermission
 from apps.schedules.models import OpeningHours
 from apps.spaces.models import Space
 
+
 def staff_can(user, model, action):
     """Check whether an active staff user has the specified model permission."""
     
