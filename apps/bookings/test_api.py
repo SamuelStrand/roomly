@@ -220,7 +220,7 @@ class BookingAccessTest(BookingApiFixture, APITestCase):
     def test_anonymous_is_rejected(self) -> None:
         self.client.logout()
 
-        self.assertEqual(self.client.get(LIST_URL).status_code, 403)
+        self.assertEqual(self.client.get(LIST_URL).status_code, 401)
 
     def test_staff_view_only_gets_403_on_write(self) -> None:
         booking = self.stored()

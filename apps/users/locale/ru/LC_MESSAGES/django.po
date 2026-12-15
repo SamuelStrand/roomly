@@ -211,3 +211,7 @@ msgstr "Пароли не совпадают."
 #: apps/users/views.py
 msgid "Sign out before creating another account."
 msgstr "Выйдите из аккаунта перед созданием нового."
+
+#: apps/users/serializers.py
+msgid "Invalid or expired refresh token."
+msgstr "Токен обновления недействителен или истёк."

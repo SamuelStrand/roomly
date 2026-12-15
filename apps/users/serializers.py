@@ -2,14 +2,19 @@ from collections.abc import Mapping
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
+from django.http import HttpRequest
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
-from rest_framework.exceptions import ErrorDetail
+from rest_framework.exceptions import AuthenticationFailed, ErrorDetail
 from rest_framework.settings import api_settings
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.api.exceptions import django_validation_detail
 from apps.users.models import CustomUser
@@ -29,6 +34,34 @@ class LoginSerializer(serializers.Serializer):
 
     def validate_email(self, email: str) -> str:
         return CustomUser.objects.normalize_email(email)
+
+    def authenticate_user(self, request: HttpRequest) -> CustomUser:
+        """Use the same credential check for sessions and token issuance."""
+        self.is_valid(raise_exception=True)
+        user = authenticate(request, **self.validated_data)
+        if user is None or not user.is_active:
+            raise serializers.ValidationError(
+                {"detail": _("Invalid email or password.")},
+                code="invalid_credentials",
+            )
+        return user
+
+
+class AccessRefreshSerializer(serializers.Serializer):
+    """Validate a refresh token and recheck the account before issuing access."""
+
+    refresh = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_refresh(self, value: str) -> RefreshToken:
+        try:
+            token = RefreshToken(value)
+            JWTAuthentication().get_user(token)
+        except (TokenError, AuthenticationFailed) as error:
+            raise AuthenticationFailed(
+                _("Invalid or expired refresh token."),
+                code="invalid_refresh",
+            ) from error
+        return token
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -259,7 +292,8 @@ class ChangePasswordSerializer(serializers.Serializer):
                     "new_password": [
                         ErrorDetail(
                             _(
-                                "The new password must differ from the current password."
+                                "The new password must differ "
+                                "from the current password."
                             ),
                             code="password_unchanged",
                         ),
