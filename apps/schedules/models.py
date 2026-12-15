@@ -42,6 +42,8 @@ class OpeningHours(AbstractBaseModel):
             models.UniqueConstraint(
                 fields=("space", "weekday"),
                 name="unique_space_weekday",
+                violation_error_code="unique_together",
+                violation_error_message=_("Opening hours already exist for this room and weekday."),
             ),
             models.CheckConstraint(
                 condition=Q(weekday__gte=0, weekday__lte=6),
