@@ -137,3 +137,12 @@ msgstr "%(date)s күніндегі жұмыс уақыты көрсетілме
 
 msgid "These opening hours are used by an active booking."
 msgstr "Бұл жұмыс уақыты белсенді брондау үшін қажет."
+
+msgid "Choose an active room and a future weekday."
+msgstr "Белсенді бөлмені және алдағы жұмыс күнін таңдаңыз."
+
+msgid "The room must be open from noon to 14:00."
+msgstr "Бөлме сағат 12:00-ден 14:00-ге дейін ашық болуы керек."
+
+msgid "The maintenance slot is busy."
+msgstr "Қызмет көрсету уақыты бос емес."

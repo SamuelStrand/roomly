@@ -1,9 +1,10 @@
 from django.utils.translation import gettext_lazy as _
 from rest_framework.serializers import ModelSerializer, ValidationError
 
-from apps.notifications.models import Notification
 from apps.abstracts.translations import TranslatedFieldsSerializerMixin
+from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
+
 
 class NotificationSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
     """Render localized inbox item and accept translated text on creation."""
