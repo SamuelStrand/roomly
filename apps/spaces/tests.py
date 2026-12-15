@@ -8,6 +8,7 @@ from uuid import uuid4
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection, transaction
 from django.db.models import Model
 from django.test import override_settings
@@ -1346,3 +1347,40 @@ class SpacesTranslationTests(APITestCase):
                 "Жабдық",
             ],
         )
+
+
+@override_settings(
+    DEBUG=True,
+    ENV_ID="local",
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
+class SeedShowcaseTests(APITestCase):
+    """FIN-SPC-04: one command fills all ten models and is safe to repeat."""
+
+    def run_seed(self) -> dict[str, int]:
+        """Run the command and return the row count of each model."""
+        from apps.spaces.management.commands.seed_showcase import model_counts
+
+        with self.captureOnCommitCallbacks(execute=False):
+            call_command("seed_showcase", stdout=io.StringIO())
+        return model_counts()
+
+    def test_all_models_and_rerun(self) -> None:
+        """Every model has rows; the second run changes nothing."""
+        first = self.run_seed()
+        self.assertTrue(all(count > 0 for count in first.values()), first)
+        self.assertEqual(self.run_seed(), first)
+
+    def test_moderator_has_no_delete_rights(self) -> None:
+        """The demo moderator gets the agreed role without delete rights."""
+        self.run_seed()
+        moderator = CustomUser.objects.get(email="moderator@roomly.example")
+        permissions = moderator.get_all_permissions()
+        self.assertIn("bookings.change_booking", permissions)
+        self.assertFalse([name for name in permissions if ".delete_" in name])
+
+    @override_settings(DEBUG=False)
+    def test_refused_outside_local(self) -> None:
+        """Production settings refuse the command."""
+        with self.assertRaises(CommandError):
+            call_command("seed_showcase", stdout=io.StringIO())
