@@ -33,7 +33,8 @@ from apps.schedules.serializers import (
     HoursFilter,
     OpeningHoursReadSerializer,
     OpeningHoursWriteSerializer,
-    TimetableWindow,
+    TimetableEmailInput,
+    TimetableQuery,
 )
 from apps.schedules.tasks import send_timetable_copy
 from apps.schedules.timetable import get_timetable
@@ -186,7 +187,7 @@ class TimetableViewSet(ViewSet):
     def retrieve(self, request: Request, space_id: int) -> Response:
         """Return the timetable for a room and the requested date range."""
         room = self.get_room(request, space_id)
-        window = TimetableWindow(data=request.query_params)
+        window = TimetableQuery(data=request.query_params)
         window.is_valid(raise_exception=True)
         return Response(get_timetable(room.pk, **window.validated_data))
 
@@ -202,7 +203,7 @@ class TimetableViewSet(ViewSet):
             raise ServiceUnavailable(code="email_disabled")
 
         room = self.get_room(request, space_id)
-        window = TimetableWindow(data=request.data)
+        window = TimetableEmailInput(data=request.data)
         window.is_valid(raise_exception=True)
         start = window.validated_data["start"]
         days = window.validated_data["days"]
