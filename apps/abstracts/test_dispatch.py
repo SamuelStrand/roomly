@@ -38,16 +38,18 @@ class EnqueueOnCommitTests(TransactionTestCase):
                 next_callback = Mock()
                 event_key = f"user-created:{error.__name__}"
 
-                with self.assertLogs("apps.abstracts.dispatch", level="ERROR") as logs:
-                    with transaction.atomic():
-                        user = user_model.objects.create_user(
-                            email=f"{error.__name__}@example.test",
-                            full_name="Test User",
-                        )
-                        enqueue_on_commit(
-                            task, event_id=event_key, args=(user.pk, event_key)
-                        )
-                        transaction.on_commit(next_callback)
+                with (
+                    self.assertLogs("apps.abstracts.dispatch", level="ERROR") as logs,
+                    transaction.atomic(),
+                ):
+                    user = user_model.objects.create_user(
+                        email=f"{error.__name__}@example.test",
+                        full_name="Test User",
+                    )
+                    enqueue_on_commit(
+                        task, event_id=event_key, args=(user.pk, event_key)
+                    )
+                    transaction.on_commit(next_callback)
 
                 self.assertTrue(user_model.objects.filter(pk=user.pk).exists())
                 next_callback.assert_called_once_with()

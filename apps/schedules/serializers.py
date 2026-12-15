@@ -1,5 +1,5 @@
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -63,7 +63,7 @@ class OpeningHoursWriteSerializer(ScheduleSerializer):
     class Meta:
         model = OpeningHours
         fields = ("space", "weekday", "opens_at", "closes_at")
-        validators = []
+        validators = ()
 
 
 class HoursFilter(serializers.Serializer):
@@ -79,7 +79,7 @@ class HoursFilter(serializers.Serializer):
 class AwareDateTimeField(serializers.DateTimeField):
     """Require an explicit time zone offset in datetime input."""
 
-    default_error_messages = {
+    default_error_messages: ClassVar[dict[str, str]] = {
         "offset_required": _("Include a time zone offset."),
     }
 
