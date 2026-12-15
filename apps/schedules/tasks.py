@@ -4,6 +4,7 @@ from celery import shared_task
 from celery.utils.log import get_task_logger
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.utils import timezone, translation
@@ -125,11 +126,12 @@ def audit_rooms_without_opening_hours() -> None:
     if not rooms:
         return
     staff = (
-        get_user_model().objects.filter(is_active=True, is_staff=True).exclude(email="")
+        ModelBackend()
+        .with_perm("schedules.view_openinghours", is_active=True)
+        .filter(is_staff=True)
+        .exclude(email="")
     )
     for user in staff:
-        if not staff_can(user, OpeningHours, "view"):
-            continue
         with translation.override(get_preferred_language(user)):
             subject = _("Active rooms without weekly opening hours")
             body = [
