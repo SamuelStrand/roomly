@@ -1,146 +1,27 @@
-Table CustomUser {
-  id bigint [pk, not null]
-  last_login timestamptz [null]
-  is_superuser boolean [not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  email varchar(150) [unique, not null]
-  full_name varchar(150) [not null]
-  password varchar(254) [not null]
-  phone varchar(30) [not null]
-  identity_number varchar(50) [not null]
-  role varchar(20) [not null]
-  preferred_language varchar(2) [not null]
-  is_active boolean [not null]
-  is_staff boolean [not null]
+digraph roomly {
+    graph [rankdir=LR, splines=spline, nodesep=0.6, ranksep=1.4, dpi=150];
+    node [shape=plain, fontname="Helvetica", fontsize=11];
+    edge [dir=both, arrowtail=crow, arrowhead=tee, fontname="Helvetica", fontsize=9, color="#555555"];
+    CustomUser [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>CustomUser</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">last_login </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left">is_superuser </td><td align="left"><font color="#666666">boolean</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>email</b> UK</td><td align="left"><font color="#666666">varchar(150)</font></td></tr><tr><td align="left">full_name </td><td align="left"><font color="#666666">varchar(150)</font></td></tr><tr><td align="left">password </td><td align="left"><font color="#666666">varchar(254)</font></td></tr><tr><td align="left">phone </td><td align="left"><font color="#666666">varchar(30)</font></td></tr><tr><td align="left">identity_number </td><td align="left"><font color="#666666">varchar(50)</font></td></tr><tr><td align="left">role </td><td align="left"><font color="#666666">varchar(20)</font></td></tr><tr><td align="left">preferred_language </td><td align="left"><font color="#666666">varchar(2)</font></td></tr><tr><td align="left">is_active </td><td align="left"><font color="#666666">boolean</font></td></tr><tr><td align="left">is_staff </td><td align="left"><font color="#666666">boolean</font></td></tr><tr><td align="left" colspan="2"><i>unique lower(trim(email))</i></td></tr></table>>];
+    Building [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>Building</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>name</b> UK</td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_ru </td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_kk </td><td align="left"><font color="#666666">varchar(100)</font></td></tr></table>>];
+    SpaceType [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>SpaceType</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>name</b> UK</td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_ru </td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_kk </td><td align="left"><font color="#666666">varchar(100)</font></td></tr></table>>];
+    Equipment [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>Equipment</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>name</b> UK</td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_ru </td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_kk </td><td align="left"><font color="#666666">varchar(100)</font></td></tr></table>>];
+    Space [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>Space</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>building_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left"><b>space_type_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">name </td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_ru </td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">name_kk </td><td align="left"><font color="#666666">varchar(100)</font></td></tr><tr><td align="left">number </td><td align="left"><font color="#666666">varchar(20)</font></td></tr><tr><td align="left">floor </td><td align="left"><font color="#666666">integer</font></td></tr><tr><td align="left">capacity </td><td align="left"><font color="#666666">integer</font></td></tr><tr><td align="left">is_active </td><td align="left"><font color="#666666">boolean</font></td></tr><tr><td align="left" colspan="2"><i>unique (building_id, number)</i></td></tr></table>>];
+    SpaceEquipment [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>SpaceEquipment</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>space_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left"><b>equipment_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left" colspan="2"><i>unique (space_id, equipment_id)</i></td></tr></table>>];
+    OpeningHours [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>OpeningHours</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>space_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">weekday </td><td align="left"><font color="#666666">integer</font></td></tr><tr><td align="left">opens_at </td><td align="left"><font color="#666666">time</font></td></tr><tr><td align="left">closes_at </td><td align="left"><font color="#666666">time</font></td></tr><tr><td align="left" colspan="2"><i>unique (space_id, weekday)</i></td></tr></table>>];
+    BlockedPeriod [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>BlockedPeriod</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>space_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">start_time </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">end_time </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">reason </td><td align="left"><font color="#666666">varchar(255)</font></td></tr><tr><td align="left">reason_ru </td><td align="left"><font color="#666666">varchar(255)</font></td></tr><tr><td align="left">reason_kk </td><td align="left"><font color="#666666">varchar(255)</font></td></tr></table>>];
+    Booking [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>Booking</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>user_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left"><b>space_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">purpose </td><td align="left"><font color="#666666">varchar(255)</font></td></tr><tr><td align="left">purpose_ru </td><td align="left"><font color="#666666">varchar(255)</font></td></tr><tr><td align="left">purpose_kk </td><td align="left"><font color="#666666">varchar(255)</font></td></tr><tr><td align="left">start_time </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">end_time </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">status </td><td align="left"><font color="#666666">varchar(20)</font></td></tr><tr><td align="left">rejection_reason </td><td align="left"><font color="#666666">text</font></td></tr><tr><td align="left">rejection_reason_ru </td><td align="left"><font color="#666666">text</font></td></tr><tr><td align="left">rejection_reason_kk </td><td align="left"><font color="#666666">text</font></td></tr><tr><td align="left"><b>reviewed_by_id</b> FK</td><td align="left"><font color="#666666">bigint?</font></td></tr><tr><td align="left">reviewed_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr></table>>];
+    Notification [label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3"><tr><td bgcolor="#1f4e79" colspan="2"><font color="white"><b>Notification</b></font></td></tr><tr><td align="left"><b>id</b> PK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">created_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">updated_at </td><td align="left"><font color="#666666">timestamptz</font></td></tr><tr><td align="left">deleted_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left"><b>recipient_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left"><b>booking_id</b> FK</td><td align="left"><font color="#666666">bigint</font></td></tr><tr><td align="left">message </td><td align="left"><font color="#666666">text</font></td></tr><tr><td align="left">message_ru </td><td align="left"><font color="#666666">text</font></td></tr><tr><td align="left">message_kk </td><td align="left"><font color="#666666">text</font></td></tr><tr><td align="left">is_read </td><td align="left"><font color="#666666">boolean</font></td></tr><tr><td align="left"><b>event_key</b> UK</td><td align="left"><font color="#666666">varchar(120)?</font></td></tr><tr><td align="left">delivery_state </td><td align="left"><font color="#666666">varchar(16)</font></td></tr><tr><td align="left">attempt_count </td><td align="left"><font color="#666666">smallint</font></td></tr><tr><td align="left">next_attempt_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left">claimed_until </td><td align="left"><font color="#666666">timestamptz?</font></td></tr><tr><td align="left">sent_at </td><td align="left"><font color="#666666">timestamptz?</font></td></tr></table>>];
+    Space -> Building [label="PROTECT"];
+    Space -> SpaceType [label="PROTECT"];
+    SpaceEquipment -> Space [label="CASCADE"];
+    SpaceEquipment -> Equipment [label="PROTECT"];
+    OpeningHours -> Space [label="PROTECT"];
+    BlockedPeriod -> Space [label="PROTECT"];
+    Booking -> CustomUser [label="PROTECT"];
+    Booking -> Space [label="PROTECT"];
+    Booking -> CustomUser [label="SET_NULL"];
+    Notification -> CustomUser [label="PROTECT"];
+    Notification -> Booking [label="PROTECT"];
 }
-
-Table Building {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  name varchar(100) [unique, not null]
-  name_ru varchar(100) [not null]
-  name_kk varchar(100) [not null]
-}
-
-Table SpaceType {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  name varchar(100) [unique, not null]
-  name_ru varchar(100) [not null]
-  name_kk varchar(100) [not null]
-}
-
-Table Equipment {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  name varchar(100) [unique, not null]
-  name_ru varchar(100) [not null]
-  name_kk varchar(100) [not null]
-}
-
-Table Space {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  building_id bigint [not null, ref: > Building.id, note: 'on_delete=PROTECT']
-  space_type_id bigint [not null, ref: > SpaceType.id, note: 'on_delete=PROTECT']
-  name varchar(100) [not null]
-  name_ru varchar(100) [not null]
-  name_kk varchar(100) [not null]
-  number varchar(20) [not null]
-  floor integer [not null]
-  capacity integer [not null]
-  is_active boolean [not null]
-  indexes {
-    (building_id, number) [unique]
-  }
-}
-
-Table SpaceEquipment {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  space_id bigint [not null, ref: > Space.id, note: 'on_delete=CASCADE']
-  equipment_id bigint [not null, ref: > Equipment.id, note: 'on_delete=PROTECT']
-  indexes {
-    (space_id, equipment_id) [unique]
-  }
-}
-
-Table OpeningHours {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  space_id bigint [not null, ref: > Space.id, note: 'on_delete=PROTECT']
-  weekday integer [not null]
-  opens_at time [not null]
-  closes_at time [not null]
-  indexes {
-    (space_id, weekday) [unique]
-  }
-}
-
-Table BlockedPeriod {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  space_id bigint [not null, ref: > Space.id, note: 'on_delete=PROTECT']
-  start_time timestamptz [not null]
-  end_time timestamptz [not null]
-  reason varchar(255) [not null]
-  reason_ru varchar(255) [not null]
-  reason_kk varchar(255) [not null]
-}
-
-Table Booking {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  user_id bigint [not null, ref: > CustomUser.id, note: 'on_delete=PROTECT']
-  space_id bigint [not null, ref: > Space.id, note: 'on_delete=PROTECT']
-  purpose varchar(255) [not null]
-  purpose_ru varchar(255) [not null]
-  purpose_kk varchar(255) [not null]
-  start_time timestamptz [not null]
-  end_time timestamptz [not null]
-  status varchar(20) [not null]
-  rejection_reason text [not null]
-  rejection_reason_ru text [not null]
-  rejection_reason_kk text [not null]
-  reviewed_by_id bigint [null, ref: > CustomUser.id, note: 'on_delete=SET_NULL']
-  reviewed_at timestamptz [null]
-}
-
-Table Notification {
-  id bigint [pk, not null]
-  created_at timestamptz [not null]
-  updated_at timestamptz [not null]
-  deleted_at timestamptz [null]
-  recipient_id bigint [not null, ref: > CustomUser.id, note: 'on_delete=PROTECT']
-  booking_id bigint [not null, ref: > Booking.id, note: 'on_delete=PROTECT']
-  message text [not null]
-  message_ru text [not null]
-  message_kk text [not null]
-  is_read boolean [not null]
-  event_key varchar(120) [unique, null]
-  delivery_state varchar(16) [not null]
-  attempt_count smallint [not null]
-  next_attempt_at timestamptz [null]
-  claimed_until timestamptz [null]
-  sent_at timestamptz [null]
-}
-
 // 10 models, 106 columns, 11 foreign keys
