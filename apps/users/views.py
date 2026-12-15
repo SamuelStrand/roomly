@@ -34,6 +34,7 @@ from apps.users.serializers import (
     ChangePasswordSerializer,
     LoginSerializer,
     PreferredLanguageSerializer,
+    RegistrationSerializer,
     UserCreateSerializer,
     UserEditSerializer,
     UserLookupSerializer,
@@ -78,6 +79,33 @@ class LoginView(APIView):
 
         login(http_request, user)
         return Response({"csrf_token": get_token(http_request)})
+
+
+@method_decorator(never_cache, name="dispatch")
+class RegisterView(APIView):
+    """Register a guest as a student and start a signed-in session."""
+
+    authentication_classes = (LoginSessionAuthentication,)
+    permission_classes = (AllowAny,)
+
+    @rate_limit(scope="ip", limit=5, per="minute", bucket="auth-register")
+    @transaction.atomic
+    def post(self, request: Request) -> Response:
+        if request.user.is_authenticated:
+            raise PermissionDenied(
+                _("Sign out before creating another account."),
+                code="already_authenticated",
+            )
+
+        serializer = RegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        account = save_user(serializer)
+        http_request = request._request
+        login(http_request, account)
+        return Response(
+            {"csrf_token": get_token(http_request)},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LogoutView(APIView):

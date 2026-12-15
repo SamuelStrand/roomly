@@ -1,10 +1,11 @@
 from collections.abc import Mapping
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import get_language, gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 from rest_framework.settings import api_settings
@@ -124,6 +125,45 @@ class UserCreateSerializer(UserInputSerializer):
     def create(self, validated_data: dict[str, Any]) -> CustomUser:
         """Create the account with a hashed password and default permissions."""
         return CustomUser.objects.create_user(**validated_data)
+
+
+class RegistrationSerializer(UserCreateSerializer):
+    """Allow guests to create only a student account."""
+
+    password_confirmation = serializers.CharField(
+        label=_("Confirm password"),
+        write_only=True,
+        trim_whitespace=False,
+        max_length=CustomUser.PASSWORD_MAX_LENGTH,
+    )
+
+    class Meta(UserCreateSerializer.Meta):
+        fields = ("email", "full_name", "password", "password_confirmation")
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Check password confirmation before validating the password policy."""
+        if attrs["password"] != attrs.pop("password_confirmation"):
+            raise serializers.ValidationError(
+                {
+                    "password_confirmation": [
+                        ErrorDetail(
+                            _("The passwords do not match."),
+                            code="password_mismatch",
+                        ),
+                    ],
+                },
+            )
+        return super().validate(attrs)
+
+    def create(self, validated_data: dict[str, Any]) -> CustomUser:
+        """Set the role and initial language on the server."""
+        return super().create(
+            {
+                **validated_data,
+                "role": CustomUser.Role.STUDENT,
+                "preferred_language": get_language() or settings.LANGUAGE_CODE,
+            },
+        )
 
 
 class UserEditSerializer(UserInputSerializer):

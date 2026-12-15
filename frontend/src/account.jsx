@@ -1,30 +1,65 @@
 import { ArrowRight, DoorOpen, Languages, LogOut, Shield } from 'lucide-react';
+import { useState } from 'react';
 import { languages } from './copy';
 import { ErrorMessage, Field, LoadState, PageHeader, useAction } from './ui';
 
 export function Login({ api, t, login, sessionError }) {
-  const action = useAction();
+  const [registering, setRegistering] = useState(false);
   return <div className="login-page">
     <div className="login-photo" aria-hidden="true" />
     <div className="login-card surface">
       <span className="brand-mark"><DoorOpen size={23} /></span>
-      <h1>{t('signIn')}</h1>
-      <p className="subtle">{t('useAccount')}</p>
-      <form onSubmit={event => {
-        event.preventDefault();
-        const data = Object.fromEntries(new FormData(event.currentTarget));
-        action.run(async () => {
-          await api.request('auth/login/', 'POST', data);
-          login(await api.request('users/me/'));
-        });
-      }}>
-        <Field label={t('email')}><input name="email" type="email" autoComplete="username" maxLength="150" required /></Field>
-        <Field label={t('password')}><input name="password" type="password" autoComplete="current-password" required /></Field>
-        <ErrorMessage error={action.error || sessionError} t={t} />
-        <button type="submit" className="button primary" disabled={action.busy}>{t(action.busy ? 'loading' : 'signIn')}<ArrowRight size={17} /></button>
-      </form>
+      <AuthForm
+        key={registering ? 'register' : 'login'}
+        api={api}
+        t={t}
+        login={login}
+        sessionError={sessionError}
+        registering={registering}
+        toggle={() => setRegistering(!registering)}
+      />
     </div>
   </div>;
+}
+
+function AuthForm({ api, t, login, sessionError, registering, toggle }) {
+  const action = useAction();
+  const label = registering ? 'register' : 'signIn';
+  return <>
+    <h1>{t(label)}</h1>
+    <p className="subtle">{t(registering ? 'registerStudent' : 'useAccount')}</p>
+    <form onSubmit={event => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(event.currentTarget));
+      action.run(async () => {
+        await api.request(registering ? 'auth/register/' : 'auth/login/', 'POST', data);
+        login(await api.request('users/me/'));
+      });
+    }}>
+      {registering && <Field label={t('fullName')}><input name="full_name" autoComplete="name" maxLength="150" required /></Field>}
+      <Field label={t('email')}><input name="email" type="email" autoComplete="username" maxLength="150" required /></Field>
+      <Field label={t('password')}>
+        <input
+          name="password"
+          type="password"
+          autoComplete={registering ? 'new-password' : 'current-password'}
+          minLength={registering ? 8 : undefined}
+          maxLength={registering ? 254 : undefined}
+          required
+        />
+      </Field>
+      {registering && <Field label={t('confirmPassword')}>
+        <input name="password_confirmation" type="password" autoComplete="new-password" minLength="8" maxLength="254" required />
+      </Field>}
+      <ErrorMessage error={action.error || sessionError} t={t} />
+      <button type="submit" className="button primary" disabled={action.busy}>
+        {t(action.busy ? 'loading' : label)}<ArrowRight size={17} />
+      </button>
+      <button type="button" className="button secondary" disabled={action.busy} onClick={toggle}>
+        {t(registering ? 'signIn' : 'register')}
+      </button>
+    </form>
+  </>;
 }
 
 export function LanguageSelect({ language, change, t, disabled }) {

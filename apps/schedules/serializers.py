@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from typing import Any
 
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -112,3 +113,14 @@ class TimetableWindow(serializers.Serializer):
         max_value=MAX_TIMETABLE_DAYS,
         default=DEFAULT_TIMETABLE_DAYS,
     )
+    
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Check the exclusive end before adding days."""
+        
+        start = attrs["start"]
+        days = attrs["days"]
+        if start == date.min or start > date.max - timedelta(days=days):
+            raise serializers.ValidationError(
+                {"start": _("The date is outside the supported range.")}
+            )
+        return attrs

@@ -16,6 +16,12 @@
 - Use SessionAuthentication and IsAuthenticated by default.
 - Each app checks its own permissions.
 
+POST `/api/v1/auth/register/` accepts `email`, `full_name`, `password`, and
+`password_confirmation` from a guest. Obtain a CSRF token from
+`/api/v1/auth/csrf/` first and send it with the request. The endpoint creates
+a student account, starts a session, and returns the refreshed `csrf_token`
+with status 201. Registration allows five attempts per minute per IP.
+
 GET `/api/v1/users/me/capabilities/` returns `administrator`, the caller's
 staff campus permission codes in `permissions`, and `email_enabled` for
 navigation. The API actions check permissions independently.

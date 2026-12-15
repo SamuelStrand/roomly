@@ -310,6 +310,7 @@ details.translation-editor summary { cursor: pointer; min-height: 36px; line-hei
 .login-card h1 { margin-top: 16px; font-size: clamp(2rem, 4vw, 3rem); }
 .login-card > p { margin: 6px 0 18px; }
 .login-card .primary { margin-bottom: 7px; width: 100%; }
+.login-card .secondary { width: 100%; }
 .account-grid, .inventory-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 15px; align-items: start; }
 .account-side { display: grid; gap: 15px; }
 .account-card { padding: 18px; min-width: 0; }
