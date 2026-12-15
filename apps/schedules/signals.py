@@ -26,7 +26,6 @@ def remember_previous_room(
     **kwargs: object,
 ) -> None:
     """Keep the old room ID."""
-
     if instance.pk and not raw:
         instance.previous_space_id = (
             sender.objects.using(using)
@@ -48,7 +47,6 @@ def schedule_changed(
     **kwargs: object,
 ) -> None:
     """Update the rooms after a change."""
-
     if kwargs.get("raw"):
         return
 
@@ -59,7 +57,6 @@ def schedule_changed(
 
     def invalidate() -> None:
         """Set a new key and update the timetable."""
-
         for space_id in sorted(rooms - {None}):
             key = generation_key(space_id)
             for attempt in range(1, MAX_ATTEMPTS + 1):

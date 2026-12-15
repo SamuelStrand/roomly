@@ -18,13 +18,8 @@ REQUIRED_OPEN_UNTIL_HOUR = 14
 @transaction.atomic
 def seed_maintenance(room: Space, day: date) -> BlockedPeriod:
     """Add one hour of maintenance."""
-    
     room = Space.objects.select_for_update().get(pk=room.pk)
-    if (
-        day <= timezone.localdate()
-        or day.weekday() >= SATURDAY
-        or not room.is_active
-    ):
+    if day <= timezone.localdate() or day.weekday() >= SATURDAY or not room.is_active:
         raise ValidationError(_("Choose an active room and a future weekday."))
 
     if not room.opening_hours.filter(
@@ -34,9 +29,7 @@ def seed_maintenance(room: Space, day: date) -> BlockedPeriod:
     ).exists():
         raise ValidationError(_("The room must be open from noon to 14:00."))
 
-    start = timezone.make_aware(
-        datetime.combine(day, time(MAINTENANCE_START_HOUR))
-    )
+    start = timezone.make_aware(datetime.combine(day, time(MAINTENANCE_START_HOUR)))
     end = start + timedelta(hours=MAINTENANCE_DURATION_HOURS)
     reasons = {
         "reason": "Maintenance",
