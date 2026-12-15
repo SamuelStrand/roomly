@@ -40,6 +40,7 @@ from apps.users.serializers import (
     RegistrationSerializer,
     UserCreateSerializer,
     UserEditSerializer,
+    UserFilterSerializer,
     UserLookupSerializer,
     UserProfileSerializer,
     save_user,
@@ -174,6 +175,35 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
             return queryset.filter(is_active=True)
         return queryset.filter(pk=user.pk)
 
+    def filter_queryset(
+        self,
+        queryset: QuerySet[CustomUser],
+    ) -> QuerySet[CustomUser]:
+        """Apply directory filters to visible users before pagination."""
+        queryset = super().filter_queryset(queryset)
+        if self.action != "list":
+            return queryset
+
+        params = self.request.query_params
+        if not self.request.user.is_superuser and (
+            "role" in params or "is_active" in params
+        ):
+            raise PermissionDenied(
+                _("You do not have access to this account."),
+                code="restricted_filter",
+            )
+
+        filters = UserFilterSerializer(data=params.dict())
+        filters.is_valid(raise_exception=True)
+        values = filters.validated_data
+        if "name" in values:
+            queryset = queryset.filter(full_name__icontains=values["name"])
+        if "role" in values:
+            queryset = queryset.filter(role=values["role"])
+        if "is_active" in values:
+            queryset = queryset.filter(is_active=values["is_active"])
+        return queryset
+
     def get_serializer_class(self) -> type[BaseSerializer]:
         """Use the limited directory representation for staff lists."""
         user = self.request.user
@@ -224,11 +254,26 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
         archive_user(self.get_object().pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=["get", "patch"])
     def me(self, request: Request) -> Response:
-        """Return the caller's profile."""
-        self.check_object_permissions(request, request.user)
-        return Response(UserProfileSerializer(request.user).data)
+        """Read or update the caller's own profile fields."""
+        if request.method == "PATCH":
+            with transaction.atomic():
+                accounts = users_for_api().select_for_update().filter(is_active=True)
+                account = get_object_or_404(accounts, pk=request.user.pk)
+                self.check_object_permissions(request, account)
+                serializer = UserEditSerializer(
+                    account,
+                    data=request.data,
+                    partial=True,
+                )
+                serializer.is_valid(raise_exception=True)
+                account = save_user(serializer)
+        else:
+            account = request.user
+            self.check_object_permissions(request, account)
+
+        return Response(UserProfileSerializer(account).data)
 
     @action(detail=False, methods=["get"], url_path="me/capabilities")
     def capabilities(self, request: Request) -> Response:

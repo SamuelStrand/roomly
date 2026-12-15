@@ -102,6 +102,17 @@ class UserLookupSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class UserFilterSerializer(serializers.Serializer):
+    """Validate the optional directory filters."""
+
+    name = serializers.CharField(
+        required=False,
+        max_length=CustomUser.FULL_NAME_MAX_LENGTH,
+    )
+    role = serializers.ChoiceField(choices=CustomUser.Role.choices, required=False)
+    is_active = serializers.BooleanField(required=False)
+
+
 class UserInputSerializer(serializers.ModelSerializer):
     """Accept only the fields declared for the current operation."""
 
