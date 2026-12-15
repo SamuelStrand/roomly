@@ -57,9 +57,3 @@ python manage.py seed_spaces
 
 Creates 2 buildings, 3 room types, 4 equipment items and 4 rooms with real
 names in English, Russian and Kazakh. Running it again doesn't create copies.
-
-For a populated local admin and Postman-ready demo accounts, use
-`python manage.py seed_demo`. It also seeds room schedules, a blocked period,
-sample bookings, a notification, and 18 extra student profiles for user
-pagination. It is repeatable and limited to the local environment. It preserves
-unrelated accounts and refreshes its four reserved demo accounts.
