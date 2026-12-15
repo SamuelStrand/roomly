@@ -4,6 +4,7 @@ from rest_framework.request import Request as DRFRequest
 
 from apps.notifications.models import Notification
 
+
 class NotificationPermission(BasePermission):
     """Give recipients their inbox and staff with add permission the create action."""
 

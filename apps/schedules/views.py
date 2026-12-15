@@ -1,6 +1,5 @@
 import logging
 from datetime import date, datetime, time, timedelta
-
 from uuid import uuid4
 
 from django.conf import settings
@@ -12,7 +11,9 @@ from kombu.exceptions import OperationalError
 from redis.exceptions import RedisError
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
+from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 from rest_framework.viewsets import ModelViewSet, ViewSet
 
 from apps.api.exceptions import Conflict, ServiceUnavailable
@@ -21,30 +22,66 @@ from apps.bookings.models import Booking
 from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.schedules.permissions import (
     SchedulePermission,
-    TimetableEmailPermission,
     TimetablePermission,
     visible_timetable_rooms,
 )
 from apps.schedules.serializers import (
-    BlockedPeriodSerializer,
+    BlockedPeriodReadSerializer,
+    BlockedPeriodWriteSerializer,
     BlockFilter,
     HoursFilter,
-    OpeningHoursSerializer,
+    OpeningHoursReadSerializer,
+    OpeningHoursWriteSerializer,
     TimetableWindow,
 )
 from apps.schedules.tasks import send_timetable_copy
 from apps.schedules.timetable import get_timetable
 from apps.spaces.locking import lock_for_write
 
-
 logger = logging.getLogger(__name__)
 
 
-class OpeningHoursViewSet(ModelViewSet):
+class ScheduleViewSet(ModelViewSet):
+    """Check the input and show the saved row."""
+    
+    permission_classes = (SchedulePermission,)
+    write_serializer_class: type[BaseSerializer]
+    
+    def get_serializer_class(self) -> type[BaseSerializer]:
+        if self.action in ("create", "update", "partial_update"):
+            return self.write_serializer_class
+        return self.serializer_class
+    
+    def create(self, request: Request, *args: object, **kwargs: object) -> Response:
+        writer = self.get_serializer(data=request.data)
+        writer.is_valid(raise_exception=True)
+        self.perform_create(writer)
+        reader = self.serializer_class(writer.instance, context=writer.context)
+        return Response(
+            reader.data,
+            status=status.HTTP_201_CREATED,
+            headers=self.get_success_headers(reader.data),
+        )
+        
+    def update(self, request: Request, *args: object, **kwargs: object) -> Response:
+        writer = self.get_serializer(
+            self.get_object(), 
+            data=request.data,
+            partial=kwargs.get("partial", False),
+        )
+        writer.is_valid(raise_exception=True)
+        self.perform_update(writer)
+        reader = self.serializer_class(writer.instance, context=writer.context)
+        return Response(reader.data)
+        
+
+
+class OpeningHoursViewSet(ScheduleViewSet):
     """Provide CRUD operations and filtering for space opening hours."""
 
     queryset = OpeningHours.objects.order_by("space_id", "weekday", "pk")
-    serializer_class = OpeningHoursSerializer
+    serializer_class = OpeningHoursReadSerializer
+    write_serializer_class = OpeningHoursWriteSerializer
     permission_classes = (SchedulePermission,)
 
     def filter_queryset(self, queryset):
@@ -79,7 +116,7 @@ class OpeningHoursViewSet(ModelViewSet):
         self.queryset.filter(pk=instance.pk).delete()
 
 
-class BlockedPeriodViewSet(ModelViewSet):
+class BlockedPeriodViewSet(ScheduleViewSet):
     """Provide CRUD operations and filtering for blocked periods."""
 
     queryset = BlockedPeriod.objects.order_by(
@@ -87,7 +124,8 @@ class BlockedPeriodViewSet(ModelViewSet):
         "start_time",
         "pk",
     )
-    serializer_class = BlockedPeriodSerializer
+    serializer_class = BlockedPeriodReadSerializer
+    write_serializer_class = BlockedPeriodWriteSerializer
     permission_classes = (SchedulePermission,)
 
     def filter_queryset(self, queryset):
