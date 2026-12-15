@@ -42,7 +42,7 @@ class OpeningHoursInline(TabularInline):
     def has_delete_permission(
         self,
         request: HttpRequest,
-        obj: Any = None,
+        obj: Space | None = None,
     ) -> bool:
         """Prevent deleting opening hours through the inline."""
         return False
@@ -169,9 +169,15 @@ class BlockedPeriodAdmin(ModelAdmin):
         BlockedPeriod.objects.filter(pk=obj.pk).delete()
 
     @transaction.atomic
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(
+        self, request: HttpRequest, queryset: QuerySet[BlockedPeriod]
+    ) -> None:
         pairs = dict(queryset.values_list("pk", "space_id"))
-        list(Space.objects.filter(pk__in=pairs.values()).order_by("pk").select_for_update())
+        list(
+            Space.objects.filter(pk__in=pairs.values())
+            .order_by("pk")
+            .select_for_update()
+        )
         rows = BlockedPeriod.objects.filter(pk__in=pairs).order_by("pk")
         current_pairs = dict(rows.select_for_update().values_list("pk", "space_id"))
         if current_pairs != pairs:
