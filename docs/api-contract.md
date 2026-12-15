@@ -11,6 +11,79 @@
 - Use JSON and snake_case field names.
 - PATCH changes only the given fields.
 
+### Read, write and list filters
+
+The table is the proposed Final contract for the five app owners. Entries marked
+“planned” are handoffs, so check the named card before publishing client examples.
+All paths in the table are relative to `/api/v1/`. List controls `page` and
+`page_size` are shared (bounded sizing is delivered by FIN-API-02).
+
+| Model / collection                  | Write input                                                                                                                 | Read output                                                                                                                                                                                          | List filters                                                                                                                      | App owner          |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| CustomUser / `users/`               | `UserCreateSerializer` (password is write-only), `UserEditSerializer` for self and `AdminUserEditSerializer` for superusers | `UserProfileSerializer` for self/superuser; limited directory list uses `UserLookupSerializer` (`id`, `full_name`)                                                                                   | `search` on visible names; `role` and `is_active` for superusers only (proposed parameter names, confirm with Emil in FIN-USR-03) | Emil Kalimullin    |
+| Building / `buildings/`             | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language (planned, FIN-SPC-01)                                                                            | Arailym Kabykenova |
+| SpaceType / `space-types/`          | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language (planned, FIN-SPC-01)                                                                            | Arailym Kabykenova |
+| Equipment / `equipment/`            | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language (planned, FIN-SPC-01)                                                                            | Arailym Kabykenova |
+| Space / `spaces/`                   | `building`, `space_type`, `name_translations`, `number`, `floor`, `capacity`, `is_active`                                   | `id`, FK IDs, localized names, `number`, `floor`, `capacity`, `is_active`, equipment summary                                                                                                         | `building`, `space_type`, `min_capacity`, `equipment`; `is_active` for staff with room view rights                                | Arailym Kabykenova |
+| SpaceEquipment / `space-equipment/` | `space`, `equipment`                                                                                                        | `id`, `space`, `equipment`                                                                                                                                                                           | `space`, `equipment` (planned, FIN-SPC-02)                                                                                        | Arailym Kabykenova |
+| OpeningHours / `opening-hours/`     | `OpeningHoursWriteSerializer`: `space`, `weekday`, `opens_at`, `closes_at`                                                  | `OpeningHoursReadSerializer`: `id`, input fields and localized `weekday_label`                                                                                                                       | `space`, `weekday`                                                                                                                | Danaya Aliyeva     |
+| BlockedPeriod / `blocked-periods/`  | `BlockedPeriodWriteSerializer`: `space`, offset-aware `start_time` and `end_time`, `reason_translations`                    | `BlockedPeriodReadSerializer`: `id`, `space`, timestamps and localized `reason`                                                                                                                      | `space`, local calendar `date`                                                                                                    | Danaya Aliyeva     |
+| Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose_translations`; applicant, status and review fields are assigned by the server   | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`; localized `status_display` planned in FIN-BKG-01 | `space`, `status` (planned, FIN-BKG-01)                                                                                           | Kuanysh Tilenshi   |
+| Notification / `notifications/`     | Authorized create: `booking`, `recipient`, `message_translations`; PATCH: only `is_read`                                    | `id`, `booking`, `recipient`, localized `message`, `is_read`, `created_at`                                                                                                                           | `is_read=true` or `is_read=false` (planned, FIN-NTF-01)                                                                           | Yerassyl Babayev   |
+
+Use a write serializer for create and update, with `partial=True` for PATCH.
+Validate with `is_valid(raise_exception=True)`, then save through the existing
+domain service or `perform_create` / `perform_update`. Keep locks, model
+validation, and post-commit behavior in their current domain. Pass the saved
+instance to the read serializer with `context=self.get_serializer_context()`.
+Return its `.data` with 201 for create or 200 for update. Keep routes and
+existing read keys. Do not return passwords, password confirmation or
+`*_translations` inputs.
+
+Example with an English session and no existing hours for room 42 on Monday.
+The first JSON is the POST body and the second is the 201 response.
+
+```http
+POST /api/v1/opening-hours/
+Content-Type: application/json
+
+{"space":42,"weekday":0,"opens_at":"09:00:00","closes_at":"18:00:00"}
+
+201 Created
+{"id":7,"space":42,"weekday":0,"weekday_label":"Monday",
+ "opens_at":"09:00:00","closes_at":"18:00:00"}
+```
+
+A list first applies permissions and queryset visibility, then validates and
+applies the resource filters, then uses stable ordering with a unique key, and
+finally counts and paginates the filtered rows. For example, after FIN-API-02,
+`GET /api/v1/opening-hours/?space=42&weekday=0&page_size=1` uses
+`(space_id, weekday, pk)` and returns `count`, `next`, `previous` and `results`.
+Keep summaries, timetable responses and downloads in their existing formats.
+
+```http
+GET /api/v1/example/?page=99
+404 Not Found
+{"errors":{"detail":{"code":"not_found","message":"Invalid page."}}}
+
+POST /api/v1/example/validate/
+Content-Type: application/json
+
+{"number":0}
+
+400 Bad Request
+{"errors":{"number":[{"code":"min_value",
+ "message":"Ensure this value is greater than or equal to 1."}]}}
+
+GET /api/v1/opening-hours/
+403 Forbidden
+{"errors":{"detail":{"code":"permission_denied",
+ "message":"You do not have permission to access this schedule."}}}
+```
+
+The 403 sample is for a signed-in English student without schedule rights.
+A missing or hidden resource returns the same 404 shape.
+
 ## Auth
 
 - Use SessionAuthentication and IsAuthenticated by default.
@@ -143,7 +216,13 @@ POST /api/v1/bookings/
 `reject` needs the reason in three languages:
 
 ```json
-{"rejection_reason_translations": {"en": "Busy", "ru": "Занято", "kk": "Бос емес"}}
+{
+  "rejection_reason_translations": {
+    "en": "Busy",
+    "ru": "Занято",
+    "kk": "Бос емес"
+  }
+}
 ```
 
 Wrong actor: 403 (404 if the booking is not visible). Wrong current status:
@@ -155,7 +234,7 @@ booking does not change on an error.
 `GET /api/v1/bookings/availability/?space=1&start=2026-12-10T10:00:00%2B05:00&end=2026-12-10T11:00:00%2B05:00`
 
 ```json
-{"available": false, "reasons": ["overlap"]}
+{ "available": false, "reasons": ["overlap"] }
 ```
 
 Invalid parameters return 400. The answer is a preview: creating a booking

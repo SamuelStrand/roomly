@@ -124,7 +124,19 @@ Keep the generated key in single quotes. PostgreSQL variables are used in
 
 The superuser command asks for an email address, full name, and password.
 The repository includes initial migrations for all five domain applications;
-a normal installation uses `migrate`.
+a normal installation uses `migrate`. To fill the admin and prepare the included
+Postman collection, run:
+
+~~~powershell
+.\.venv\Scripts\python.exe manage.py seed_demo
+~~~
+
+This creates sample rooms, opening hours, a blocked period, bookings, a
+notification, four login-ready demo accounts, and 18 additional student
+profiles for the Postman pagination examples. The command is repeatable and
+keeps unrelated users; it refreshes the four reserved demo accounts and their
+passwords. Demo login credentials are printed after it completes. Use these
+accounts with `docs/roomly.postman_collection.json`.
 
 ### 4. Start the development server
 
