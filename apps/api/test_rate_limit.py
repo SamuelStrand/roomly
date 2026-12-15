@@ -54,7 +54,7 @@ class RateLimitTests(SimpleTestCase):
     def test_scopes(self) -> None:
         user = CustomUser(pk=1)
         by_user = make_view("user")
-        self.assertEqual(status(by_user), 403)
+        self.assertEqual(status(by_user), 401)
         self.assertEqual(status(by_user, user), 200)
         self.assertEqual(status(by_user, user), 429)
         mixed = make_view("user_or_ip")

@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from django.conf import settings
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login, logout
 from django.db import transaction
 from django.db.models import QuerySet
 from django.middleware.csrf import get_token
@@ -19,6 +19,8 @@ from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenViewBase
 
 from apps.abstracts.dispatch import enqueue_on_commit
 from apps.api.rate_limit import rate_limit
@@ -30,6 +32,7 @@ from apps.users.language import set_preferred_language
 from apps.users.models import CustomUser
 from apps.users.permissions import UserPermission, can_lookup_users
 from apps.users.serializers import (
+    AccessRefreshSerializer,
     AdminUserEditSerializer,
     ChangePasswordSerializer,
     LoginSerializer,
@@ -43,6 +46,43 @@ from apps.users.serializers import (
 )
 from apps.users.services import archive_user, users_for_api
 from apps.users.tasks import send_password_change_alert, send_welcome_email
+
+ACCESS_HEADER = "X-Access-Token"
+REFRESH_HEADER = "X-Refresh-Token"
+
+
+@method_decorator(never_cache, name="dispatch")
+class TokenPairView(TokenViewBase):
+    """Issue a token pair without starting a browser session."""
+
+    serializer_class = LoginSerializer
+
+    @rate_limit(scope="ip", limit=10, per="minute", bucket="auth-token")
+    def post(self, request: Request) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        user = serializer.authenticate_user(request._request)
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            UserProfileSerializer(user).data,
+            headers={
+                ACCESS_HEADER: str(refresh.access_token),
+                REFRESH_HEADER: str(refresh),
+            },
+        )
+
+
+@method_decorator(never_cache, name="dispatch")
+class RefreshAccessView(TokenViewBase):
+    """Return a fresh access token and keep the existing refresh token."""
+
+    serializer_class = AccessRefreshSerializer
+
+    @rate_limit(scope="ip", limit=10, per="minute", bucket="auth-refresh")
+    def post(self, request: Request) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        refresh = serializer.validated_data["refresh"]
+        return Response({}, headers={ACCESS_HEADER: str(refresh.access_token)})
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -66,17 +106,8 @@ class LoginView(APIView):
 
     @rate_limit(scope="ip", limit=10, per="minute", bucket="auth-login")
     def post(self, request: Request) -> Response:
-        serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
         http_request = request._request
-        user = authenticate(http_request, **serializer.validated_data)
-        if user is None or not user.is_active:
-            raise PermissionDenied(
-                _("Invalid email or password."),
-                code="invalid_credentials",
-            )
-
+        user = LoginSerializer(data=request.data).authenticate_user(http_request)
         login(http_request, user)
         return Response({"csrf_token": get_token(http_request)})
 
@@ -122,7 +153,6 @@ class LogoutView(APIView):
 class CustomUserViewSet(ListModelMixin, GenericViewSet):
     """Serve account CRUD and the signed-in user's profile."""
 
-    authentication_classes = (AccountSessionAuthentication,)
     permission_classes = (UserPermission,)
     serializer_class = UserProfileSerializer
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]

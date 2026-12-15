@@ -96,7 +96,7 @@ class ContractExampleTests(APITestCase):
         self.client.logout()
         response = self.client.get(LIST_URL)
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
         self.assertEqual(
             response.json(),
             {

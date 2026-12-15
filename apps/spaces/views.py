@@ -43,13 +43,11 @@ from apps.spaces.serializers import (
 )
 from apps.spaces.tasks import export_room_inventory
 from apps.spaces.usage import get_usage_summary
-from apps.users.authentication import AccountSessionAuthentication
 
 logger = logging.getLogger(__name__)
 class CatalogViewSet(ModelViewSet):
     """CRUD for a catalog lookup: buildings/space types/equipment"""
 
-    authentication_classes=(AccountSessionAuthentication,)
     permission_classes=(CatalogPermission,)
     http_method_names=("get","post","patch","delete","head","options")
     lookup_value_regex=r"[0-9]+"
@@ -177,7 +175,6 @@ class SpaceExportViewSet(ViewSet):
     only its owner can see it.
     """
 
-    authentication_classes = (AccountSessionAuthentication,)
     permission_classes = (ExportPermission,)
     lookup_value_regex = r"[0-9a-f]{32}"
 

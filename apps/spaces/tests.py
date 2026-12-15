@@ -249,10 +249,10 @@ class CatalogTests(APITestCase):
                 self.assertEqual(response.status_code, 403)
 
     def test_anonymous_and_put(self) -> None:
-        """Anonymous requests get 403 and PUT is not supported."""
+        """Anonymous requests get 401 and PUT is not supported."""
         building = self.create_record(Building)
 
-        self.assertEqual(self.client.get("/api/v1/buildings/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/buildings/").status_code, 401)
         self.sign_in(self.operator)
         response = self.client.put(
             f"/api/v1/buildings/{building.pk}/",
@@ -784,7 +784,7 @@ class SpaceExportTests(APITestCase):
     def test_only_operators(self) -> None:
         """Anonymous and regular accounts can't request an export."""
         response = self.client.post(EXPORTS_URL, {}, format="json")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
 
         self.sign_in(self.user)
         response = self.client.post(EXPORTS_URL, {}, format="json")
