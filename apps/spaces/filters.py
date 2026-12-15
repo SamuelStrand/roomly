@@ -1,7 +1,9 @@
 from typing import Any
 
-from django.db.models import QuerySet
+from django.conf import settings
+from django.db.models import Model, Q, QuerySet
 
+from apps.abstracts.translations import get_language_code, get_translation_field_name
 from apps.spaces.models import Space
 
 
@@ -27,3 +29,20 @@ def filter_rooms(
     if "is_active" in values and with_inactive:
         queryset = queryset.filter(is_active=values["is_active"])
     return queryset
+
+
+def filter_by_name(
+    queryset: QuerySet[Model],
+    text: str,
+    language: str | None = None,
+) -> QuerySet[Model]:
+    """Case insensitive search in the name shown to the user"""
+
+    language = get_language_code(language)
+    if language == settings.LANGUAGE_CODE:
+        return queryset.filter(name__icontains=text)
+    translated_field = get_translation_field_name("name", language)
+    return queryset.filter(
+        Q(**{f"{translated_field}__icontains": text})
+        | (Q(**{translated_field: ""}) & Q(name__icontains=text))
+    )

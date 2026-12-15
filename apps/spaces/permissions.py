@@ -26,7 +26,9 @@ class CatalogPermission(BasePermission):
     """Catalog access.
     Any active account may read.Changes need is_staff and the matching
     add,change or delete permission of the model"""
+
     message = _("You do not have permission to change the catalog")
+
     def has_permission(self, request: DRFRequest, view: APIView) -> bool:
         """Check the account and for changes,the model permission"""
         user: CustomUser = request.user

@@ -119,8 +119,10 @@ class CatalogTests(APITestCase):
                     detail_url, {"name_translations": NEW_TRANSLATIONS}, format="json"
                 )
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json(), {"id": record_id, "name": "Library"})
-
+                data = response.json()
+                self.assertEqual((data["id"], data["name"]), (record_id, "Library"))
+                self.assertEqual(data["name_translations"], NEW_TRANSLATIONS)
+                self.assertEqual(data, self.client.get(detail_url).json())
                 response = self.client.delete(detail_url)
                 self.assertEqual(response.status_code, 204)
                 self.assertFalse(model.objects.filter(pk=record_id).exists())
@@ -138,6 +140,49 @@ class CatalogTests(APITestCase):
 
                 self.assertEqual(response.json()["name"], name)
                 self.assertEqual(old_response.json()["name"], "Library")
+
+    def test_name_filter(self) -> None:
+        """?name= searches the displayed name in EN, RU and KK; count follows."""
+        self.create_record(Building)
+        Building.objects.create(name="Sport hall", name_ru="Спортзал", name_kk="")
+        cases = (
+            ("en", "main", ["Main building"]),
+            ("ru", "Главный", ["Главный корпус"]),
+            ("kk", "ғимарат", ["Бас ғимарат"]),
+            # Empty Kazakh name: the English fallback is searched.
+            ("kk", "sport", ["Sport hall"]),
+        )
+        for language, text, names in cases:
+            with self.subTest(language=language, text=text):
+                self.sign_in(self.user, language)
+                response = self.client.get("/api/v1/buildings/", {"name": text})
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertEqual([row["name"] for row in data["results"]], names)
+                self.assertEqual(data["count"], len(names))
+
+    def test_lookup_list_and_detail_classes(self) -> None:
+        """The list is short, the detail adds translations, input is write only."""
+        building = self.create_record(Building)
+        self.sign_in(self.user)
+        row = self.client.get("/api/v1/buildings/").json()["results"][0]
+        detail = self.client.get(f"/api/v1/buildings/{building.pk}/").json()
+        self.assertEqual(set(row), {"id", "name"})
+        self.assertEqual(detail["name_translations"], TRANSLATIONS)
+
+    def test_student_cannot_write_lookups(self) -> None:
+        """A student gets 403 on POST; a malformed translation is a field error."""
+        self.sign_in(self.user)
+        response = self.client.post(
+            "/api/v1/buildings/", {"name_translations": TRANSLATIONS}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+        self.sign_in(self.operator)
+        response = self.client.post(
+            "/api/v1/buildings/", {"name_translations": {"en": "X"}}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("name_translations", response.json()["errors"])
 
     def test_saved_translations(self) -> None:
         """POST stores all three versions in the model fields."""

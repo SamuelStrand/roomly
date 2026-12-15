@@ -63,6 +63,18 @@ def get_translated_value(
     return getattr(instance, translation_field_name, "") or canonical_value
 
 
+def get_translations(instance: Model, field_name: str) -> dict[str, str]:
+    """All saved versions of the text :{"en":...,"ru":..,"kk":...}
+    Used by detail responses and by event snapshots"""
+    return {
+        language: getattr(
+            instance,
+            get_translation_field_name(field_name=field_name, language=language),
+        )
+        for language in get_language_codes()
+    }
+
+
 # ----------------------------------------------
 # Django REST Framework
 #
@@ -128,12 +140,12 @@ class TranslatedFieldsSerializerMixin:
     def get_fields(self) -> dict[str, Field]:
         """Replace each translated field with the display and input fields."""
         fields: dict[str, Field] = super().get_fields()
-        self.canonical_fields: dict[str, Field] = {}   
+        self.canonical_fields: dict[str, Field] = {}
         for field_name in self.Meta.translated_fields:
             model_field = self.Meta.model._meta.get_field(field_name)
-            canonical_field: Field = fields[field_name]               
-            canonical_field.bind(field_name=field_name, parent=self)  
-            self.canonical_fields[field_name] = canonical_field       
+            canonical_field: Field = fields[field_name]
+            canonical_field.bind(field_name=field_name, parent=self)
+            self.canonical_fields[field_name] = canonical_field
             fields[field_name] = TranslatedTextField()
             fields[f"{field_name}{TRANSLATIONS_SUFFIX}"] = TranslationsSerializer(
                 write_only=True,

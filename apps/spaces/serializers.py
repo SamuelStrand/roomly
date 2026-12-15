@@ -2,6 +2,7 @@ from typing import Any
 
 from rest_framework.serializers import (
     BooleanField,
+    CharField,
     IntegerField,
     ModelSerializer,
     Serializer,
@@ -10,47 +11,146 @@ from rest_framework.serializers import (
 
 from apps.abstracts.translations import (
     TranslatedFieldsSerializerMixin,
+    TranslatedTextField,
     get_translated_value,
+    get_translations,
 )
 from apps.spaces.locking import save_with_locks
-from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
+from apps.spaces.models import (
+    NAME_MAX_LENGTH,
+    Building,
+    Equipment,
+    Space,
+    SpaceEquipment,
+    SpaceType,
+)
 
 
-class CatalogSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
-    """Base serializer for a catalog record with translated name"""
+class CatalogListSerializer(ModelSerializer):
+    """GET of the list: id and the name in the request language."""
+
+    name = TranslatedTextField()
 
     class Meta:
-        """Meta data of the serializer"""
+        """Fields of the list."""
 
         fields = ("id", "name")
+
+
+class CatalogDetailSerializer(CatalogListSerializer):
+    """GET of one record and the answer after POST/PATCH."""
+
+    name_translations = SerializerMethodField()
+
+    class Meta(CatalogListSerializer.Meta):
+        """The detail also shows all three names for the edit form."""
+
+        fields = ("id", "name", "name_translations", "created_at", "updated_at")
+
+    def get_name_translations(self, instance: Any) -> dict[str, str]:
+        """The three saved names."""
+        return get_translations(instance=instance, field_name="name")
+
+
+class CatalogWriteSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
+    """
+    POST and PATCH body: {"name_translations": {"en": .., "ru": .., "kk": ..}}.
+
+    The mixin checks all three languages and the unique English name.
+    """
+
+    class Meta:
+        """Only the translated name can be written."""
+
+        fields = ("name",)
         translated_fields = ("name",)
 
 
-class BuildingSerializer(CatalogSerializer):
-    """Building in the API"""
+class BuildingListSerializer(CatalogListSerializer):
+    """Building in the list."""
 
-    class Meta(CatalogSerializer.Meta):
-        """Meta data of the serializer"""
+    class Meta(CatalogListSerializer.Meta):
+        """Model of the serializer."""
 
         model = Building
 
 
-class SpaceTypeSerializer(CatalogSerializer):
-    """Space type in the API"""
+class BuildingDetailSerializer(CatalogDetailSerializer):
+    """One building."""
 
-    class Meta(CatalogSerializer.Meta):
-        """Meta data of the Serializer"""
+    class Meta(CatalogDetailSerializer.Meta):
+        """Model of the serializer."""
+
+        model = Building
+
+
+class BuildingWriteSerializer(CatalogWriteSerializer):
+    """Create or change a building."""
+
+    class Meta(CatalogWriteSerializer.Meta):
+        """Model of the serializer."""
+
+        model = Building
+
+
+class SpaceTypeListSerializer(CatalogListSerializer):
+    """Room type in the list."""
+
+    class Meta(CatalogListSerializer.Meta):
+        """Model of the serializer."""
 
         model = SpaceType
 
 
-class EquipmentSerializer(CatalogSerializer):
-    """Equipment item in the API"""
+class SpaceTypeDetailSerializer(CatalogDetailSerializer):
+    """One room type."""
 
-    class Meta(CatalogSerializer.Meta):
-        """Meta data of the serializer"""
+    class Meta(CatalogDetailSerializer.Meta):
+        """Model of the serializer."""
+
+        model = SpaceType
+
+
+class SpaceTypeWriteSerializer(CatalogWriteSerializer):
+    """Create or change a room type."""
+
+    class Meta(CatalogWriteSerializer.Meta):
+        """Model of the serializer."""
+
+        model = SpaceType
+
+
+class EquipmentListSerializer(CatalogListSerializer):
+    """Equipment item in the list."""
+
+    class Meta(CatalogListSerializer.Meta):
+        """Model of the serializer."""
 
         model = Equipment
+
+
+class EquipmentDetailSerializer(CatalogDetailSerializer):
+    """One equipment item."""
+
+    class Meta(CatalogDetailSerializer.Meta):
+        """Model of the serializer."""
+
+        model = Equipment
+
+
+class EquipmentWriteSerializer(CatalogWriteSerializer):
+    """Create or change an equipment item."""
+
+    class Meta(CatalogWriteSerializer.Meta):
+        """Model of the serializer."""
+
+        model = Equipment
+
+
+class CatalogFilterSerializer(Serializer):
+    """Query params of a lookup list: ?name=lib."""
+
+    name = CharField(max_length=NAME_MAX_LENGTH, required=False, allow_blank=False)
 
 
 class SpaceSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
@@ -58,6 +158,7 @@ class SpaceSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
     building and space_type are written as ids.
     The name of the building,
     the type and the equipment are returned in the request language"""
+
     building_name = SerializerMethodField()
     space_type_name = SerializerMethodField()
     equipment = SerializerMethodField()
