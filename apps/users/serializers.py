@@ -6,18 +6,22 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
+from django.db.models.functions import Lower, Trim
 from django.http import HttpRequest
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, ErrorDetail
 from rest_framework.settings import api_settings
+from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.api.exceptions import django_validation_detail
 from apps.users.models import CustomUser
+
+DUPLICATE_EMAIL = _("A user with this email already exists.")
 
 
 class LoginSerializer(serializers.Serializer):
@@ -101,6 +105,16 @@ class UserLookupSerializer(serializers.ModelSerializer):
 class UserInputSerializer(serializers.ModelSerializer):
     """Accept only the fields declared for the current operation."""
 
+    def get_fields(self) -> dict[str, serializers.Field]:
+        """Keep regular and concurrent email conflicts consistent."""
+        fields = super().get_fields()
+        email = fields.get("email")
+        if email is not None:
+            for validator in email.validators:
+                if isinstance(validator, UniqueValidator):
+                    validator.message = DUPLICATE_EMAIL
+        return fields
+
     def to_internal_value(self, data: Any) -> dict[str, Any]:
         """Reject extra fields and normalize email before uniqueness checks."""
         if isinstance(data, Mapping):
@@ -120,7 +134,7 @@ class UserInputSerializer(serializers.ModelSerializer):
             email = data.get("email")
             if isinstance(email, str):
                 data = dict(data.items())
-                data["email"] = CustomUser.objects.normalize_email(email.strip())
+                data["email"] = CustomUser.objects.normalize_email(email)
         return super().to_internal_value(data)
 
 
@@ -244,12 +258,15 @@ def save_user(serializer: UserInputSerializer) -> CustomUser:
     except IntegrityError as error:
         email = serializer.validated_data.get("email")
         pk = getattr(serializer.instance, "pk", None)
-        if email and CustomUser.objects.filter(email=email).exclude(pk=pk).exists():
+        matching_users = CustomUser.objects.alias(
+            normalized_email=Lower(Trim("email")),
+        ).filter(normalized_email=email).exclude(pk=pk)
+        if email and matching_users.exists():
             raise serializers.ValidationError(
                 {
                     "email": [
                         ErrorDetail(
-                            _("A user with this email already exists."),
+                            DUPLICATE_EMAIL,
                             code="unique",
                         ),
                     ],

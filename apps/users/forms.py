@@ -40,7 +40,7 @@ class CustomUserCreationForm(BaseUserCreationForm):
             )
 
     def clean_email(self) -> str:
-        """Normalize the domain before checking the unique email address."""
+        """Normalize the address before checking email uniqueness."""
         return CustomUser.objects.normalize_email(self.cleaned_data["email"])
 
 

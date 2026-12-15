@@ -134,7 +134,10 @@ class RegisterView(APIView):
         http_request = request._request
         login(http_request, account)
         return Response(
-            {"csrf_token": get_token(http_request)},
+            {
+                "csrf_token": get_token(http_request),
+                "user": UserProfileSerializer(account).data,
+            },
             status=status.HTTP_201_CREATED,
         )
 
