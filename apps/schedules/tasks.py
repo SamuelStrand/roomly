@@ -4,6 +4,7 @@ from celery import shared_task
 from celery.utils.log import get_task_logger
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.utils import timezone, translation
@@ -13,18 +14,22 @@ from redis.exceptions import RedisError
 from apps.abstracts.translations import get_language_codes, get_translated_value
 from apps.schedules.models import OpeningHours
 from apps.schedules.permissions import staff_can, visible_timetable_rooms
+from apps.schedules.serializers import DEFAULT_TIMETABLE_DAYS
 from apps.schedules.timetable import build_timetable, get_timetable
 from apps.spaces.models import Space
 from apps.users.language import get_preferred_language
 
-DEFAULT_TIMETABLE_DAYS = 7
+COPY_TTL = 24 * 60 * 60
+AUDIT_TTL = 48 * 60 * 60
+RETRY_MAX_SECONDS = 30
+MAX_RETRIES = 3
 
 logger = get_task_logger(__name__)
 
 
 @shared_task
-def refresh_room_timetable(space_id, generation):
-    """Prewarm the timetable cache for a room in every supported language."""
+def refresh_room_timetable(space_id: int, generation: str) -> None:
+    """Cache the timetable in each language."""
     if not Space.objects.filter(pk=space_id).exists():
         return
 
@@ -38,9 +43,10 @@ def refresh_room_timetable(space_id, generation):
                 DEFAULT_TIMETABLE_DAYS,
                 expected_generation=generation,
             )
-            
-def send_once(key, subject, body, email, timeout):
-    """Send an email only once within the specified cache timeout."""
+
+
+def send_once(key: str, subject: str, body: str, email: str, timeout: int) -> bool:
+    """Send one email per key."""
 
     if not settings.ROOMLY_EMAIL_ENABLED:
         return False
@@ -59,11 +65,15 @@ def send_once(key, subject, body, email, timeout):
 
 @shared_task(
     autoretry_for=(OSError, RedisError),
-    retry_backoff=True, retry_backoff_max=30, max_retries=3,
+    retry_backoff=True,
+    retry_backoff_max=RETRY_MAX_SECONDS,
+    max_retries=MAX_RETRIES,
 )
-def send_timetable_copy(user_id, space_id, start, days, request_id):
-    """Generate a room timetable and send it to an authorized staff member."""
-    
+def send_timetable_copy(
+    user_id: int, space_id: int, start: str, days: int, request_id: str
+) -> None:
+    """Send the timetable to a staff member."""
+
     user = get_user_model().objects.filter(pk=user_id).first()
     if not user or not user.email or not staff_can(user, OpeningHours, "view"):
         logger.info("Timetable email skipped request_id=%s", request_id)
@@ -84,42 +94,60 @@ def send_timetable_copy(user_id, space_id, start, days, request_id):
                 hours = f"{opening['opens_at']} – {opening['closes_at']}"
             lines.append(f"{day['date']} ({day['weekday_label']}): {hours}")
             for block in day["blocked_periods"]:
-                lines.append(_("Blocked: %(start)s – %(end)s") % {
-                    "start": block["start_time"], "end": block["end_time"],
-                })
+                lines.append(
+                    _("Blocked: %(start)s – %(end)s")
+                    % {
+                        "start": block["start_time"],
+                        "end": block["end_time"],
+                    }
+                )
         sent = send_once(
-            f"schedules:email:{request_id}", subject, "\n".join(lines),
-            user.email, timeout=24 * 60 * 60,
+            f"schedules:email:{request_id}",
+            subject,
+            "\n".join(lines),
+            user.email,
+            timeout=COPY_TTL,
         )
         logger.info("Timetable email result request_id=%s sent=%s", request_id, sent)
-        
+
 
 @shared_task(
     autoretry_for=(OSError, RedisError),
-    retry_backoff=True, retry_backoff_max=30, max_retries=3,
+    retry_backoff=True,
+    retry_backoff_max=RETRY_MAX_SECONDS,
+    max_retries=MAX_RETRIES,
 )
-def audit_rooms_without_opening_hours():
-    """Notify authorized staff about active rooms without opening hours."""
-    
+def audit_rooms_without_opening_hours() -> None:
+    """List active rooms with no hours."""
+
     today = timezone.localdate().isoformat()
     rooms = list(
         Space.objects.filter(is_active=True, opening_hours__isnull=True)
-        .select_related("building").order_by("building_id", "number", "pk")
+        .select_related("building")
+        .order_by("building_id", "number", "pk")
     )
     if not rooms:
         return
-    staff = get_user_model().objects.filter(is_active=True, is_staff=True).exclude(email="")
+    staff = (
+        ModelBackend()
+        .with_perm("schedules.view_openinghours", is_active=True)
+        .filter(is_staff=True)
+        .exclude(email="")
+    )
     for user in staff:
-        if not staff_can(user, OpeningHours, "view"):
-            continue
         with translation.override(get_preferred_language(user)):
             subject = _("Active rooms without weekly opening hours")
-            body = [_("Rooms without weekly opening hours on %(date)s:") % {"date": today}]
+            body = [
+                _("Rooms without weekly opening hours on %(date)s:") % {"date": today}
+            ]
             for room in rooms:
                 name = get_translated_value(room, "name")
                 building = get_translated_value(room.building, "name")
                 body.append(f"#{room.pk} | {room.number} | {name} | {building}")
             send_once(
-                f"schedules:audit:{today}:{user.pk}", subject, "\n".join(body),
-                user.email, timeout=48 * 60 * 60,
+                f"schedules:audit:{today}:{user.pk}",
+                subject,
+                "\n".join(body),
+                user.email,
+                timeout=AUDIT_TTL,
             )
