@@ -140,3 +140,11 @@ msgstr "Жазба күндері"
 #, python-brace-format
 msgid "The {name} “{obj}” was changed successfully."
 msgstr "{name} «{obj}» сәтті өзгертілді."
+
+#, python-brace-format
+msgid "The {name} “{obj}” was changed successfully. You may edit it again below."
+msgstr "{name} «{obj}» сәтті өзгертілді. Оны төменде қайта өңдей аласыз."
+
+#, python-brace-format
+msgid "The {name} “{obj}” was changed successfully. You may add another {name} below."
+msgstr "{name} «{obj}» сәтті өзгертілді. Төменде тағы бір {name} қоса аласыз."

@@ -186,9 +186,11 @@ class AdminLanguageTest(EventFixture, APITestCase):
                     self.assertContains(response, text)
 
     def test_moderation_feedback(self) -> None:
-        for hour, language, expected in (
-            (10, "ru", "успешно изменен"),
-            (12, "kk", "сәтті өзгертілді"),
+        for hour, language, button, expected in (
+            (10, "ru", "_save", "успешно изменен"),
+            (12, "kk", "_save", "сәтті өзгертілді"),
+            (14, "kk", "_continue", "төменде қайта өңдей аласыз"),
+            (16, "kk", "_addanother", "Төменде тағы бір"),
         ):
             booking = self.stored(hour)
             self.speak(language)
@@ -201,7 +203,7 @@ class AdminLanguageTest(EventFixture, APITestCase):
                     reverse("admin:bookings_booking_change", args=[booking.pk]),
                     {**self.admin_data(hour), **data, "status": "approved",
                      "rejection_reason": "", "rejection_reason_ru": "",
-                     "rejection_reason_kk": ""},
+                     "rejection_reason_kk": "", button: "1"},
                 )
             self.assertEqual(response.status_code, 302)
             message = str(list(get_messages(response.wsgi_request))[-1])
