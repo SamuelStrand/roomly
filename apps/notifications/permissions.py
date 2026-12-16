@@ -14,23 +14,6 @@ class NotificationPermission(BasePermission):
     def has_permission(self, request: DRFRequest, view) -> bool:
         if not request.user.is_authenticated or not request.user.is_active:
             return False
-        
-        if view.action == "create":
-            return request.user.is_staff and request.user.has_perm(
-                "notifications.add_notification"
-            ) 
-
-        return True
-
-    def has_object_permission(
-        self, 
-        request: DRFRequest, 
-        view: ViewSet, 
-        obj: Notification
-    ) -> bool:
-
-        if not request.user.is_authenticated or not request.user.is_active:
-            return False
 
         if view.action == "create":
             return request.user.is_staff and request.user.has_perm(
@@ -38,5 +21,13 @@ class NotificationPermission(BasePermission):
             )
 
         return True
-            
-        
+
+    def has_object_permission(
+        self, request: DRFRequest, view: ViewSet, obj: Notification
+    ) -> bool:
+        return (
+            request.user.is_authenticated
+            and request.user.is_active
+            and obj.recipient_id == request.user.pk
+            and obj.deleted_at is None
+        )

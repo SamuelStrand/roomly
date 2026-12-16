@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.serializers import ModelSerializer, ValidationError
 
 from apps.abstracts.translations import (
+    TranslatedFieldsSerializerMixin,
     TranslatedTextField,
 )
 from apps.notifications.models import Notification
@@ -18,23 +19,27 @@ class NotificationReadSerializer(ModelSerializer):
 
     class Meta:
         model = Notification
-        fields = ("id", "booking", "recipient", "message", "is_read", "created_at",)
+        fields = (
+            "id",
+            "booking",
+            "recipient",
+            "message",
+            "is_read",
+            "created_at",
+        )
         read_only_fields = fields
 
 
-class NotificationCreateSerializer(ModelSerializer):
-    """Validate a new noyice and its three texts."""
+class NotificationCreateSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
+    """Validate a new notice and its three texts."""
 
     class Meta:
         model = Notification
         fields = ("booking", "recipient", "message")
-        read_only_fields = ("message",)
+        translated_fields = ("message",)
 
-    def create(
-        self,
-        validated_data: dict[str, Any]
-    ) -> Notification:
-        record_notification(Notification(**validated_data))
+    def create(self, validated_data: dict[str, Any]) -> Notification:
+        return record_notification(Notification(**validated_data))
 
 
 class NotificationReadStateSerializer(ModelSerializer):
@@ -45,27 +50,27 @@ class NotificationReadStateSerializer(ModelSerializer):
         fields = ("is_read",)
 
     def to_internal_value(self, data: Any) -> dict[str, Any]:
-        """Reject attempts to edite immutable details."""
+        """Reject attempts to edit immutable details."""
         if isinstance(data, Mapping):
             errors = {
                 field: [_("Only the read state can be changed.")]
-                for field in data 
-                if field != {"is_read"}
+                for field in data
+                if field != "is_read"
             }
             if errors:
                 raise ValidationError(errors, code="immutable")
-    
+
         return super().to_internal_value(data)
 
     def update(
-        self, 
-        instance: Notification, 
+        self,
+        instance: Notification,
         validated_data: dict[str, Any],
-    ):
+    ) -> Notification:
         """Persist just read and its update timestamp."""
 
         if "is_read" in validated_data:
             instance.is_read = validated_data["is_read"]
             instance.save(update_fields=("is_read", "updated_at"))
-    
+
         return instance

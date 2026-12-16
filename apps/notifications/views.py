@@ -46,7 +46,7 @@ class NotificationViewSet(ModelViewSet):
         return NotificationReadSerializer
 
     def filter_queryset(
-        self, 
+        self,
         queryset: QuerySet[Notification],
     ) -> QuerySet[Notification]:
         """Filter the scoped list before pagination."""
@@ -59,17 +59,13 @@ class NotificationViewSet(ModelViewSet):
 
         if value not in ("true", "false"):
             raise ValidationError(
-                {"is_read": BooleanField().error_messages["invalid"]},
-                code="invalid"
+                {"is_read": BooleanField().error_messages["invalid"]}, code="invalid"
             )
 
         return queryset.filter(is_read=value == "true")
 
     def create(
-        self,
-        request: DRFRequest,
-        *args: object,
-        **kwargs: object
+        self, request: DRFRequest, *args: object, **kwargs: object
     ) -> DRFResponse:
         """Create a notification and return its full read representation."""
 
@@ -85,17 +81,12 @@ class NotificationViewSet(ModelViewSet):
         return DRFResponse(data, status=HTTP_201_CREATED)
 
     def partial_update(
-        self,
-        request: DRFRequest,
-        *args: object,
-        **kwargs: object
+        self, request: DRFRequest, *args: object, **kwargs: object
     ) -> DRFResponse:
-        """Update thу read state and return the full notification."""
+        """Update the read state and return the full notification."""
 
         serializer = self.get_serializer(
-            self.get_object(),
-            data=request.data,
-            partial=True
+            self.get_object(), data=request.data, partial=True
         )
 
         serializer.is_valid(raise_exception=True)
