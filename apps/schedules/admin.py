@@ -1,11 +1,12 @@
 from typing import Any
 
 from django import forms
-from django.contrib import admin
-from django.core.exceptions import PermissionDenied
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import ForeignKey, QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
@@ -148,7 +149,7 @@ class OpeningHoursAdmin(ModelAdmin):
 
 
 class BlockedPeriodForm(SpaceLockForm):
-    def clean(self):
+    def clean(self) -> dict[str, Any]:
         data = super().clean()
         if "reason" in self.changed_data and "reason" in data:
             self.instance.reason_ru = self.instance.reason_kk = data["reason"]
@@ -186,6 +187,21 @@ class BlockedPeriodAdmin(ModelAdmin):
     @admin.display(description=_("Reason"))
     def localized_reason(self, obj: BlockedPeriod) -> str:
         return get_translated_value(obj, "reason")
+
+    def delete_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Show the latest confirmation if the record changed during deletion."""
+        try:
+            return super().delete_view(request, object_id, extra_context)
+        except ValidationError as error:
+            if getattr(error, "code", None) != "stale":
+                raise
+            self.message_user(request, error.messages[0], level=messages.ERROR)
+            return redirect(request.get_full_path())
 
     @transaction.atomic
     def delete_model(self, request: HttpRequest, obj: BlockedPeriod) -> None:
