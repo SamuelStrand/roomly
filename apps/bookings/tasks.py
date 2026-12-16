@@ -55,13 +55,15 @@ def _create_notice(booking_id: int, event_key: str, snapshot: dict) -> None:
         timezone.localtime(datetime.fromisoformat(snapshot[name]))
         for name in ("start", "end")
     )
+    # Jobs queued before FIN-BKG-04 have no "room_names".
+    room_names = snapshot.get("room_names", {})
     messages = {}
     for language in get_language_codes():
         with translation.override(language):
             messages[get_translation_field_name("message", language)] = str(
                 NOTICE_TEMPLATES[snapshot["status"]]
             ) % {
-                "room": snapshot["room"],
+                "room": room_names.get(language, snapshot["room"]),
                 "period": f"{start:%d.%m.%Y %H:%M}-{end:%H:%M}",
                 "purpose": snapshot["purpose"][language],
                 "reason": snapshot["rejection_reason"][language],

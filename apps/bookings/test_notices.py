@@ -13,6 +13,7 @@ from apps.bookings.tasks import (
 from apps.bookings.test_actions import REASON, ActionFixture
 from apps.bookings.test_api import LIST_URL, PURPOSE, detail_url
 from apps.notifications.models import Notification
+from apps.spaces.models import Space
 
 
 class NoticeFixture(ActionFixture):
@@ -220,6 +221,35 @@ class NoticeTaskTest(NoticeFixture, APITestCase):
         message = Notification.objects.get().message
         self.assertIn("approved", message)
         self.assertIn("10:00", message)
+
+    def room_messages(self, ru: str, kk: str, room: str | None = None) -> list[str]:
+        """Messages of one receipt for a room with the given names."""
+        Space.objects.filter(pk=self.room.pk).update(
+            number="461", name="Lab", name_ru=ru, name_kk=kk
+        )
+        booking_id, event_key, snapshot = self.args_of(self.create)
+        if room is not None:
+            del snapshot["room_names"]
+            snapshot["room"] = room
+        create_booking_receipt(booking_id, event_key, snapshot)
+        notice = Notification.objects.get()
+        return [notice.message, notice.message_ru, notice.message_kk]
+
+    def test_room_name_in_each_language(self) -> None:
+        messages = self.room_messages("Лаборатория", "Зертхана")
+
+        for message, room in zip(
+            messages, ("461 Lab", "461 Лаборатория", "461 Зертхана"), strict=True
+        ):
+            self.assertIn(room, message)
+
+    def test_room_without_translations_uses_english(self) -> None:
+        for message in self.room_messages("", ""):
+            self.assertIn("461 Lab", message)
+
+    def test_old_string_snapshot_still_renders(self) -> None:
+        for message in self.room_messages("Лаборатория", "Зертхана", room="461 Old"):
+            self.assertIn("461 Old", message)
 
     def test_database_error_is_retried_three_times(self) -> None:
         args = self.args_of(self.create)
