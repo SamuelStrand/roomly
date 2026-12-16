@@ -59,6 +59,17 @@ class BookingAdmin(ModelAdmin):
             booking.saved_status = booking.status
         return booking
 
+    def get_form(
+        self,
+        request: HttpRequest,
+        obj: Booking | None = None,
+        change: bool = False,
+        **kwargs: Any,
+    ) -> type[ModelForm]:
+        form = super().get_form(request, obj, change=change, **kwargs)
+        form.user = request.user
+        return form
+
     def get_fieldsets(
         self,
         request: HttpRequest,

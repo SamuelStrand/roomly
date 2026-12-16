@@ -235,8 +235,9 @@ python manage.py test apps.api
 `/api/v1/bookings/` and `/api/v1/bookings/{id}/`: GET, POST, PATCH, DELETE.
 
 - A signed-in account sees and changes its own bookings. Staff with
-  `view_booking` see all of them; staff with `change_booking` also manage them.
-  Someone else's booking returns 404. A visible booking you may not change
+  `view_booking` or `change_booking` see all of them; `change_booking` also
+  allows editing, moderating and cancelling them, but not archiving them.
+  A booking you cannot see returns 404. A visible booking you may not change
   returns 403.
 - The server sets `user`, `status` (`pending`), `reviewed_by` and `reviewed_at`.
 - Lists, details, actions and successful writes return the same fields.
@@ -246,8 +247,18 @@ python manage.py test apps.api
   unknown room id returns an empty list.
 - Only a pending booking can be edited (`details_locked` otherwise).
 - DELETE archives the booking and cancels it if it is pending or approved.
-  After the start only a manager may do that (`cancel_after_start`, 403).
-  Archived bookings are hidden from the API and kept in the database.
+  Archived bookings are hidden from the API and kept in the database. Who may:
+
+  | Booking                             | DELETE needs                                                  |
+  | ----------------------------------- | ------------------------------------------------------------- |
+  | own, rejected/cancelled/completed   | nothing else                                                  |
+  | own, pending/approved               | the booking has not started (`cancel_after_start`, 403)       |
+  | someone else's, terminal            | staff who can see it, with `delete_booking`                   |
+  | someone else's, pending/approved    | staff with `change_booking` and `delete_booking`              |
+
+- An employee's own booking follows the owner rules for cancel and DELETE,
+  whatever their permissions, in the API and in Admin. `approve`, `reject` and
+  `complete` still need only `change_booking`, including on their own request.
 - Rule errors return 400 with a stable code: `time_order`, `start_in_past`,
   `multi_day`, `closed_hours`, `blocked`, `overlap`, `inactive_space`,
   `inactive_user`, `details_locked`, `stale`.
@@ -272,7 +283,7 @@ POST /api/v1/bookings/
 | -------- | ----------------- | ---------------------------------------- |
 | approve  | pending           | staff with `change_booking`              |
 | reject   | pending           | staff with `change_booking`              |
-| cancel   | pending, approved | owner before the start; manager any time |
+| cancel   | pending, approved | owner before the start; manager any time on someone else's booking |
 | complete | approved, ended   | staff with `change_booking`              |
 
 `reject` needs the reason in three languages:
