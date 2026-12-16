@@ -44,7 +44,6 @@ def get_client(url: str) -> Redis:
     )
 
 
-
 @cache
 def get_script(url: str) -> Script:
     """Return the cached Redis counter script."""
@@ -58,10 +57,9 @@ def hit(key: str, window_ms: int) -> tuple[int, int]:
         args=[window_ms],
     )
 
-    count,ttl = cast(list[int], reply)
-    
-    return count, ttl
+    count, ttl = cast(list[int], reply)
 
+    return count, ttl
 
 
 @cache
@@ -75,14 +73,14 @@ def is_trusted(ip: str, networks: tuple[Network, ...]) -> bool:
     return any(ip_address(ip) in network for network in networks)
 
 
-def client_ip(request) -> str:
+def client_ip(request: DRFRequest) -> str:
     peer = request.META.get("REMOTE_ADDR", "")
     try:
         networks = parse_networks(tuple(settings.RATE_TRUSTED_PROXIES))
 
         if not networks or not is_trusted(peer, networks):
             return peer
-        
+
         header = request.META.get("HTTP_X_FORWARDED_FOR", "")
 
         for hop in reversed(
@@ -90,50 +88,50 @@ def client_ip(request) -> str:
         ):
             if not is_trusted(hop, networks):
                 return str(ip_address(hop))
-            
+
     except ValueError:
         return peer
-    
+
     return peer
 
 
-def identity(request, scope: str) -> str:
+def identity(request: DRFRequest, scope: str) -> str:
     """Resolve the rate limit identity."""
     if scope != "ip" and request.user.is_authenticated:
         return f"user:{request.user.pk}"
-    
+
     if scope == "user":
         raise NotAuthenticated()
-    
+
     return f"ip:{client_ip(request)}"
 
 
 def rate_limit(
-    scope: str, 
-    limit: int, 
-    per: str, 
+    scope: str,
+    limit: int,
+    per: str,
     bucket: str,
-    ) -> Callable[[ViewMethod], ViewMethod]:
+) -> Callable[[ViewMethod], ViewMethod]:
     """Limit a view method after authentication."""
 
     if scope not in SCOPES:
         raise ImproperlyConfigured(f"scope must be one of {SCOPES}.")
-    
+
     if per not in WINDOW_MS:
         raise ImproperlyConfigured(f"per must be one of {tuple(WINDOW_MS)}.")
-    
+
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         raise ImproperlyConfigured("limit must be a positive integer.")
-    
+
     if not bucket or ":" in bucket:
         raise ImproperlyConfigured("bucket must be non-empty and contain no ':'.")
 
-    def decorator(view):
+    def decorator(view: ViewMethod) -> ViewMethod:
         @wraps(view)
         def wrapper(
-            self: object, 
-            request: DRFRequest, 
-            *args: Any, 
+            self: object,
+            request: DRFRequest,
+            *args: Any,
             **kwargs: Any,
         ) -> DRFResponse:
             owner = identity(request, scope)
@@ -145,12 +143,12 @@ def rate_limit(
             except RedisError:
                 logger.exception("Rate limit Redis failure")
                 raise ServiceUnavailable() from None
-            
+
             if count > limit:
                 error = Throttled(detail=gettext("Too many requests."))
                 error.wait = max(1, ceil(ttl / 1000))
                 raise error
-            
+
             return view(self, request, *args, **kwargs)
 
         return wrapper
