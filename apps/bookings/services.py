@@ -1,7 +1,6 @@
 """Actor rules and writes shared by the booking entry points."""
 
 from datetime import datetime
-from re import escape, search
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -36,13 +35,6 @@ def can_view_all(user: CustomUser) -> bool:
     )
 
 
-def room_label(space: Space, language: str) -> str:
-    name = get_translated_value(space, "name", language)
-    if search(rf"(?<!\w){escape(space.number)}(?!\w)", name):
-        return name
-    return f"{space.number} {name}"
-
-
 def queue_notice(booking: Booking, event: str) -> None:
     """
     Send a notice after commit.
@@ -58,11 +50,10 @@ def queue_notice(booking: Booking, event: str) -> None:
     snapshot = {
         "status": "pending" if event == "submitted" else event,
         # "room" stays a string for workers that still run the old code.
-        "room": str(space),
+        "room": f"{space.number} {space.name}",
         "room_number": space.number,
         "room_names": {
-            language: room_label(space, language)
-            for language in get_language_codes()
+            language: space.display_label(language) for language in get_language_codes()
         },
         "start": booking.start_time.isoformat(),
         "end": booking.end_time.isoformat(),
@@ -79,9 +70,7 @@ def queue_notice(booking: Booking, event: str) -> None:
         if event == "submitted"
         else create_booking_decision_notice
     )
-    enqueue_on_commit(
-        task, event_id=event_key, args=(booking.pk, event_key, snapshot)
-    )
+    enqueue_on_commit(task, event_id=event_key, args=(booking.pk, event_key, snapshot))
 
 
 def create_booking(user: CustomUser, data: dict[str, Any]) -> Booking:
@@ -92,9 +81,7 @@ def create_booking(user: CustomUser, data: dict[str, Any]) -> Booking:
     return booking
 
 
-def check_can_move(
-    booking: Booking, data: dict[str, Any], user: CustomUser
-) -> None:
+def check_can_move(booking: Booking, data: dict[str, Any], user: CustomUser) -> None:
     """
     After the original start only a manager may move someone's request.
 
@@ -118,9 +105,7 @@ def check_can_move(
         )
 
 
-def update_booking(
-    booking: Booking, data: dict[str, Any], user: CustomUser
-) -> Booking:
+def update_booking(booking: Booking, data: dict[str, Any], user: CustomUser) -> Booking:
     def change() -> None:
         check_can_move(booking, data, user)
         for name, value in data.items():
@@ -218,9 +203,7 @@ def blocking_codes(
     user: CustomUser, space: Space, start: datetime, end: datetime
 ) -> list[str]:
     """Preview what would block a new booking; nothing is locked or saved."""
-    draft = Booking(
-        user=user, space=space, purpose="-", start_time=start, end_time=end
-    )
+    draft = Booking(user=user, space=space, purpose="-", start_time=start, end_time=end)
     try:
         draft.clean()
     except ValidationError as error:

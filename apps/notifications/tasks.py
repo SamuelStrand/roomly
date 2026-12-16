@@ -182,7 +182,9 @@ def deliver_notification_email(notification_id: int) -> str:
                 "booking-approved": _("Booking confirmed"),
                 "booking-rejected": _("Booking declined"),
                 "booking-cancelled": _("Booking cancelled"),
-            }.get((notice.event_key or "").partition(":")[0], _("Roomly booking notice"))
+            }.get(
+                (notice.event_key or "").partition(":")[0], _("Roomly booking notice")
+            )
             send_notice_email(
                 notice.recipient.email,
                 subject,

@@ -106,9 +106,7 @@ class WaitingAcrossStartTest(ThreadMixin, ClockFixture, APITransactionTestCase):
         return nullcontext()
 
     def test_move(self) -> None:
-        self.assert_refused(
-            lambda: self.waited(self.move), 403, "move_after_start"
-        )
+        self.assert_refused(lambda: self.waited(self.move), 403, "move_after_start")
 
     def test_cancel(self) -> None:
         self.assert_refused(
@@ -126,7 +124,6 @@ class WaitingAcrossStartTest(ThreadMixin, ClockFixture, APITransactionTestCase):
 
 
 class MoveRuleTest(ClockFixture, APITestCase):
-
     def deactivate_owner(self) -> None:
         self.owner.is_active = False
         self.owner.save()
@@ -134,8 +131,10 @@ class MoveRuleTest(ClockFixture, APITestCase):
     def test_owner_cannot_move_from_the_start_onwards(self) -> None:
         changes = {
             "room": {"space": self.other_room.pk},
-            "start": {"start_time": self.at(15).isoformat(),
-                      "end_time": self.at(16).isoformat()},
+            "start": {
+                "start_time": self.at(15).isoformat(),
+                "end_time": self.at(16).isoformat(),
+            },
             "end": {"end_time": self.at(13).isoformat()},
         }
         for minute in (0, 1):
@@ -192,9 +191,7 @@ class MoveRuleTest(ClockFixture, APITestCase):
         )
         self.clock(11, 1)
 
-        self.assert_refused(
-            lambda: self.move(user=self.manager), 400, "details_locked"
-        )
+        self.assert_refused(lambda: self.move(user=self.manager), 400, "details_locked")
 
     def test_room_only_move_needs_an_active_applicant(self) -> None:
         self.deactivate_owner()
@@ -209,9 +206,7 @@ class MoveRuleTest(ClockFixture, APITestCase):
         self.deactivate_owner()
         self.clock(11, 1)
 
-        self.assert_refused(
-            lambda: self.move(user=self.manager), 400, "inactive_user"
-        )
+        self.assert_refused(lambda: self.move(user=self.manager), 400, "inactive_user")
 
     def test_staff_move_needs_an_active_target(self) -> None:
         self.other_room.is_active = False
@@ -238,7 +233,6 @@ class MoveRuleTest(ClockFixture, APITestCase):
 
 
 class AdminMoveRuleTest(ClockFixture, RulesFixture, APITestCase):
-
     def setUp(self) -> None:
         super().setUp()
         self.clock(11, 1)
@@ -364,7 +358,6 @@ class MoveRecheckTest(ClockFixture, APITestCase):
 
 @skipUnless(connection.vendor == "postgresql", "SQLite ignores row locks")
 class ConcurrentMoveTest(ThreadMixin, ClockFixture, APITransactionTestCase):
-
     def test_two_moves_into_one_slot(self) -> None:
         """From rooms A and B into room C, so only the target lock is shared."""
         third = Space.objects.create(
@@ -403,9 +396,7 @@ class ConcurrentMoveTest(ThreadMixin, ClockFixture, APITransactionTestCase):
 
         def moving(booking: Booking, user: object) -> Callable[[], None]:
             def work() -> None:
-                responses[booking.pk] = self.send(
-                    data=data, user=user, booking=booking
-                )
+                responses[booking.pk] = self.send(data=data, user=user, booking=booking)
 
             return work
 

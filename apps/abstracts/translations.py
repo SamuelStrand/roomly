@@ -180,11 +180,17 @@ class TranslatedFieldsSerializerMixin:
                         get_translated_value(self.instance, field_name) != text
                     ):
                         for language in get_language_codes():
-                            attrs[get_translation_field_name(field_name, language)] = text
+                            attrs[get_translation_field_name(field_name, language)] = (
+                                text
+                            )
                     continue
                 if translations is None and not self.partial:
                     raise ValidationError(
-                        {field_name: self.fields[field_name].error_messages["required"]},
+                        {
+                            field_name: self.fields[field_name].error_messages[
+                                "required"
+                            ]
+                        },
                         code="required",
                     )
             if translations is None:

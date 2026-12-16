@@ -36,7 +36,9 @@ class NotificationTests(BookingApiFixture, APITestCase):
     def test_single_text_notice_defaults_to_booking_applicant(self) -> None:
         self.client.force_login(self.user)
         response = self.client.post(
-            URL, {"booking": self.booking.pk, "message": "Bring a student ID"}, format="json"
+            URL,
+            {"booking": self.booking.pk, "message": "Bring a student ID"},
+            format="json",
         )
         self.assertEqual(response.status_code, 201, response.data)
         created = Notification.objects.get(pk=response.data["id"])

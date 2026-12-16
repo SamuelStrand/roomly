@@ -34,6 +34,8 @@ def send_roomly_email(
             "action_label": action_label,
         },
     )
-    message = EmailMultiAlternatives(subject, plain, to=[address], connection=connection)
+    message = EmailMultiAlternatives(
+        subject, plain, to=[address], connection=connection
+    )
     message.attach_alternative(html, "text/html")
     return message.send()
