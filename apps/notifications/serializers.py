@@ -2,7 +2,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
-from rest_framework.serializers import ModelSerializer, ValidationError
+from rest_framework.serializers import (
+    ModelSerializer,
+    PrimaryKeyRelatedField,
+    ValidationError,
+)
 
 from apps.abstracts.translations import (
     TranslatedFieldsSerializerMixin,
@@ -10,6 +14,7 @@ from apps.abstracts.translations import (
 )
 from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
+from apps.users.models import CustomUser
 
 
 class NotificationReadSerializer(ModelSerializer):
@@ -31,7 +36,12 @@ class NotificationReadSerializer(ModelSerializer):
 
 
 class NotificationCreateSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
-    """Validate a new notice and its three texts."""
+    """Send a notice to the applicant unless a recipient is selected explicitly."""
+
+    recipient = PrimaryKeyRelatedField(
+        queryset=CustomUser.objects.all(), required=False
+    )
+    single_text_fields = ("message",)
 
     class Meta:
         model = Notification

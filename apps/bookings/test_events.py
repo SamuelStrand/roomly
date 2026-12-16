@@ -89,17 +89,13 @@ class SnapshotTest(EventFixture, APITestCase):
 
     def test_admin_rejection_that_waited_out_a_rename(self) -> None:
         booking = self.stored(10)
-        reason = {
-            "rejection_reason": REASON["en"],
-            "rejection_reason_ru": REASON["ru"],
-            "rejection_reason_kk": REASON["kk"],
-        }
+        reason = REASON["ru"]
 
         snapshot = self.renamed_while_waiting(
-            lambda: self.admin_change(booking, 10, status="rejected", **reason)
+            lambda: self.admin_change(booking, 10, status="rejected", rejection_reason=reason)
         )
 
-        self.assertEqual(snapshot["rejection_reason"], REASON)
+        self.assertEqual(snapshot["rejection_reason"], dict.fromkeys(REASON, reason))
         self.assert_new_room(snapshot)
 
 
@@ -151,10 +147,8 @@ class AdminLanguageTest(EventFixture, APITestCase):
         ),
     }
     FORM = {
-        "ru": ("Заявка", "Модерация", "Даты записи", "Цель (русский)",
-               "Причина отказа (казахский)", "Дата рассмотрения"),
-        "kk": ("Өтінім", "Модерация", "Жазба күндері", "Мақсаты (орысша)",
-               "Бас тарту себебі (қазақша)", "Қаралған уақыты"),
+        "ru": ("Заявка", "Модерация", "Даты записи", "Дата рассмотрения"),
+        "kk": ("Өтінім", "Модерация", "Жазба күндері", "Қаралған уақыты"),
     }
     CAPTION = {
         "ru": "Бронирование №%s (Ожидает рассмотрения)",
@@ -184,6 +178,10 @@ class AdminLanguageTest(EventFixture, APITestCase):
             for text in (*labels, self.CAPTION[language] % booking.pk):
                 with self.subTest(language=language, label=text):
                     self.assertContains(response, text)
+            for name in ("purpose", "rejection_reason"):
+                self.assertContains(response, f'name="{name}"')
+                self.assertNotContains(response, f'name="{name}_ru"')
+                self.assertNotContains(response, f'name="{name}_kk"')
 
     def test_moderation_feedback(self) -> None:
         for hour, language, button, expected in (

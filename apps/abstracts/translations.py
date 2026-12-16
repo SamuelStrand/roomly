@@ -135,7 +135,11 @@ class TranslatedFieldsSerializerMixin:
 
     Keep "name" in Meta.fields. Don't add "name_ru", "name_kk"
     or "name_translations" there.
+
+    Fields in single_text_fields also accept one text for every language.
     """
+
+    single_text_fields: tuple[str, ...] = ()
 
     def get_fields(self) -> dict[str, Field]:
         """Replace each translated field with the display and input fields."""
@@ -144,10 +148,16 @@ class TranslatedFieldsSerializerMixin:
         for field_name in self.Meta.translated_fields:
             model_field = self.Meta.model._meta.get_field(field_name)
             canonical_field: Field = fields[field_name]
-            canonical_field.bind(field_name=field_name, parent=self)
             self.canonical_fields[field_name] = canonical_field
-            fields[field_name] = TranslatedTextField()
+            single_text = field_name in self.single_text_fields
+            if single_text:
+                canonical_field.required = False
+                canonical_field.write_only = True
+            else:
+                canonical_field.bind(field_name=field_name, parent=self)
+                fields[field_name] = TranslatedTextField()
             fields[f"{field_name}{TRANSLATIONS_SUFFIX}"] = TranslationsSerializer(
+                required=not single_text,
                 write_only=True,
                 max_length=model_field.max_length,
             )
@@ -157,9 +167,26 @@ class TranslatedFieldsSerializerMixin:
         """Turn {"name_translations": {...}} into name, name_ru and name_kk."""
         attrs = super().validate(attrs)
         for field_name in self.Meta.translated_fields:
-            translations: dict[str, str] | None = attrs.pop(
-                f"{field_name}{TRANSLATIONS_SUFFIX}", None
-            )
+            translations_key = f"{field_name}{TRANSLATIONS_SUFFIX}"
+            translations = attrs.pop(translations_key, None)
+            if field_name in self.single_text_fields:
+                text = attrs.pop(field_name, None)
+                if text is not None:
+                    if translations is not None:
+                        raise ValidationError(
+                            {field_name: _("Provide one text or its translations.")}
+                        )
+                    if self.instance is None or (
+                        get_translated_value(self.instance, field_name) != text
+                    ):
+                        for language in get_language_codes():
+                            attrs[get_translation_field_name(field_name, language)] = text
+                    continue
+                if translations is None and not self.partial:
+                    raise ValidationError(
+                        {field_name: self.fields[field_name].error_messages["required"]},
+                        code="required",
+                    )
             if translations is None:
                 continue
             translations[settings.LANGUAGE_CODE] = self.validate_canonical_text(
@@ -169,6 +196,12 @@ class TranslatedFieldsSerializerMixin:
             for language, text in translations.items():
                 attrs[get_translation_field_name(field_name, language)] = text
         return attrs
+
+    def to_representation(self, instance: Model) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        for field_name in self.single_text_fields:
+            data[field_name] = get_translated_value(instance, field_name)
+        return data
 
     def validate_canonical_text(self, field_name: str, text: str) -> str:
         """Check the English text with the model rules, such as unique=True."""

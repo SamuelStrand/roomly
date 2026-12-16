@@ -19,7 +19,7 @@ class NotificationTests(BookingApiFixture, APITestCase):
         )
         self.detail = f"{URL}{self.notice.pk}/"
 
-    def test_create_requires_permission_and_translations(self) -> None:
+    def test_create_requires_permission_and_accepts_legacy_translations(self) -> None:
         data = {"booking": self.booking.pk, "recipient": self.owner.pk}
         self.assertEqual(self.client.post(URL, data, format="json").status_code, 403)
         self.user.preferred_language = "ru"
@@ -32,6 +32,16 @@ class NotificationTests(BookingApiFixture, APITestCase):
         self.assertEqual(response.data["message"], TEXT["ru"])
         created = Notification.objects.get(pk=response.data["id"])
         self.assertEqual(created.message_kk, TEXT["kk"])
+
+    def test_single_text_notice_defaults_to_booking_applicant(self) -> None:
+        self.client.force_login(self.user)
+        response = self.client.post(
+            URL, {"booking": self.booking.pk, "message": "Bring a student ID"}, format="json"
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        created = Notification.objects.get(pk=response.data["id"])
+        self.assertEqual(created.recipient_id, self.owner.pk)
+        self.assertEqual(created.message_ru, "Bring a student ID")
 
     def test_patch_only_read_state(self) -> None:
         self.owner.preferred_language = "kk"

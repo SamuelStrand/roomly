@@ -26,7 +26,7 @@ const fields = {
   'blocked-periods': { label: 'blockedPeriods', permission: ['schedules', 'blockedperiod'], inputs: [
     relation('space', 'room', 'rooms'),
     { key: 'start_time', label: 'start', type: 'datetime-local' }, { key: 'end_time', label: 'end', type: 'datetime-local' },
-    translated('reason', 'reason'),
+    { key: 'reason', label: 'reason', maxLength: 255 },
   ] },
   users: { label: 'users', inputs: [
     { key: 'full_name', label: 'fullName' }, { key: 'email', label: 'email', type: 'email' },
@@ -92,7 +92,7 @@ function RecordInput({ input, row, catalog, t, language }) {
         defaultValue={type === 'datetime-local' ? inputDateTime(value) : value ?? ''}
         required={!input.optional} disabled={row && input.immutable}
         min={type === 'relation' ? 1 : input.min} minLength={type === 'password' ? 8 : undefined}
-        autoComplete={type === 'password' ? 'new-password' : undefined} />}
+        maxLength={input.maxLength} autoComplete={type === 'password' ? 'new-password' : undefined} />}
   </Field>;
 }
 

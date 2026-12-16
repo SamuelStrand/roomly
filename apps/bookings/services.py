@@ -1,6 +1,7 @@
 """Actor rules and writes shared by the booking entry points."""
 
 from datetime import datetime
+from re import escape, search
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -35,6 +36,13 @@ def can_view_all(user: CustomUser) -> bool:
     )
 
 
+def room_label(space: Space, language: str) -> str:
+    name = get_translated_value(space, "name", language)
+    if search(rf"(?<!\w){escape(space.number)}(?!\w)", name):
+        return name
+    return f"{space.number} {name}"
+
+
 def queue_notice(booking: Booking, event: str) -> None:
     """
     Send a notice after commit.
@@ -53,8 +61,7 @@ def queue_notice(booking: Booking, event: str) -> None:
         "room": str(space),
         "room_number": space.number,
         "room_names": {
-            language: f"{space.number} "
-            + get_translated_value(space, "name", language)
+            language: room_label(space, language)
             for language in get_language_codes()
         },
         "start": booking.start_time.isoformat(),

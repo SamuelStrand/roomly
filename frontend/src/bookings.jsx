@@ -4,17 +4,18 @@ import { ApiError, queryPath } from './api';
 import { addDays, campusDate, campusTime, dateLabel, timeValue } from './time';
 import {
   Confirm, Dialog, Empty, ErrorMessage, Field, LoadState, PageHeader,
-  RoomInput, Segmented, Status, TranslationFields, readTranslations, useAction, useQuery,
+  RoomInput, Segmented, Status, useAction, useQuery,
 } from './ui';
 
 const statuses = ['pending', 'approved', 'rejected', 'cancelled', 'completed'];
 const active = ['pending', 'approved'];
+const slotFields = ['space', 'date', 'start', 'end'];
 
 export function apiDateRange(date, start, end) {
   return { start: timeValue(date, start), end: timeValue(date, end) };
 }
 
-export function RoomBooking({ api, t, date, rooms, space, existing, close, onSaved }) {
+export function RoomBooking({ api, t, date, rooms, space, suggestedSlot, existing, close, onSaved }) {
   const { run, busy, error } = useAction();
   const [availability, setAvailability] = useState(null);
   const [checkError, setCheckError] = useState(null);
@@ -22,15 +23,22 @@ export function RoomBooking({ api, t, date, rooms, space, existing, close, onSav
   const [formVersion, setFormVersion] = useState(0);
   function collect(form) {
     const data = new FormData(form);
-    const interval = apiDateRange(data.get('date'), data.get('start'), data.get('end'));
-    if (!(Date.parse(interval.start) < Date.parse(interval.end)) || Date.parse(interval.start) <= Date.now()) {
+    const day = data.get('date');
+    const start = data.get('start');
+    const end = data.get('end');
+    const roomId = Number(data.get('space'));
+    const timeChanged = !existing || day !== campusDate(existing.start_time)
+      || start !== campusTime(existing.start_time) || end !== campusTime(existing.end_time);
+    const interval = timeChanged ? apiDateRange(day, start, end) : { start: existing.start_time, end: existing.end_time };
+    const slotChanged = timeChanged || roomId !== existing?.space;
+    if (slotChanged && (!(Date.parse(interval.start) < Date.parse(interval.end)) || Date.parse(interval.start) <= Date.now())) {
       throw new ApiError(400, { detail: t('invalidTime') });
     }
-    return { data, interval, roomId: Number(data.get('space')) };
+    return { data, interval, roomId, timeChanged };
   }
 
   async function check(form) {
-    const fields = ['space', 'date', 'start', 'end'].map(field => form.elements[field]);
+    const fields = slotFields.map(field => form.elements[field]);
     if (checking || fields.some(field => !field.reportValidity())) return;
     setChecking(true);
     setCheckError(null);
@@ -45,27 +53,32 @@ export function RoomBooking({ api, t, date, rooms, space, existing, close, onSav
     }
   }
 
-  return <Dialog t={t} close={close} title={t(existing ? 'edit' : 'newBooking')} wide>
-    <form onChange={() => setFormVersion(version => version + 1)} onSubmit={event => {
+  return <Dialog t={t} close={close} title={t(existing ? 'edit' : 'newBooking')}>
+    <form onChange={event => {
+      if (slotFields.includes(event.target.name)) setFormVersion(version => version + 1);
+    }} onSubmit={event => {
       event.preventDefault();
       const form = event.currentTarget;
       run(async () => {
-        const { data, interval, roomId } = collect(form);
-        const purpose = readTranslations(data, 'purpose');
-        const body = { space: roomId, start_time: interval.start, end_time: interval.end };
-        if (purpose) body.purpose_translations = purpose;
+        const { data, interval, roomId, timeChanged } = collect(form);
+        const purpose = data.get('purpose').trim();
+        const body = {};
+        if (roomId !== existing?.space) body.space = roomId;
+        if (timeChanged) Object.assign(body, { start_time: interval.start, end_time: interval.end });
+        if (purpose !== existing?.purpose) body.purpose = purpose;
+        if (!Object.keys(body).length) return close();
         await api.request(existing ? 'bookings/' + existing.id + '/' : 'bookings/', existing ? 'PATCH' : 'POST', body);
         onSaved(existing ? 'saved' : 'created');
       });
     }}>
       <div className="form-grid">
         <RoomInput rooms={rooms} t={t} defaultValue={existing?.space ?? space} />
-        <Field label={t('date')}><input type="date" name="date" required min={campusDate()} defaultValue={existing ? campusDate(existing.start_time) : date || addDays(campusDate(), 1)} /></Field>
-        <Field label={t('start')}><input type="time" name="start" required defaultValue={existing ? campusTime(existing.start_time) : '10:00'} /></Field>
-        <Field label={t('end')}><input type="time" name="end" required defaultValue={existing ? campusTime(existing.end_time) : '11:00'} /></Field>
+        <Field label={t('date')}><input type="date" name="date" required min={existing ? undefined : campusDate()} defaultValue={existing ? campusDate(existing.start_time) : date || addDays(campusDate(), 1)} /></Field>
+        <Field label={t('start')}><input type="time" name="start" required defaultValue={existing ? campusTime(existing.start_time) : suggestedSlot?.start || '10:00'} /></Field>
+        <Field label={t('end')}><input type="time" name="end" required defaultValue={existing ? campusTime(existing.end_time) : suggestedSlot?.end || '11:00'} /></Field>
       </div>
       <p className="form-note"><Clock3 size={14} />{t('timezone')}</p>
-      <TranslationFields label={t('purpose')} name="purpose" required={!existing} value={existing?.purpose_translations} details={Boolean(existing)} />
+      <Field label={t('purpose')}><input name="purpose" required maxLength={255} defaultValue={existing?.purpose ?? ''} /></Field>
       {availability?.formVersion === formVersion && <p className={'message ' + (availability.available ? 'success' : 'error')} role="status">
         {t(availability.available ? 'available' : 'unavailable')}
         {availability.reasons?.length > 0 && ' ' + availability.reasons.map(t).join(' ')}
@@ -82,18 +95,18 @@ export function RoomBooking({ api, t, date, rooms, space, existing, close, onSav
 
 function RejectBooking({ api, t, item, close, finished }) {
   const action = useAction();
-  return <Dialog t={t} title={t('reject')} close={close} wide>
+  return <Dialog t={t} title={t('reject')} close={close}>
     <form onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       action.run(async () => {
         await api.request('bookings/' + item.id + '/reject/', 'POST', {
-          rejection_reason_translations: readTranslations(data, 'reason'),
+          rejection_reason: data.get('reason').trim(),
         });
         finished();
       });
     }}>
-      <TranslationFields label={t('reason')} name="reason" required />
+      <Field label={t('reason')}><textarea name="reason" rows={3} required /></Field>
       <ErrorMessage error={action.error} t={t} />
       <div className="form-actions"><button type="submit" className="button danger" disabled={action.busy}>{t('reject')}</button></div>
     </form>
@@ -118,9 +131,12 @@ export function Bookings({ api, t, language, rooms, user, can, revision, changed
   const roomName = id => rooms.find(room => room.id === id)?.name || t('room') + ' #' + id;
   const selected = detail.data ?? modal?.item;
   const reviewing = review && can('bookings.change_booking');
-  const canEdit = selected?.status === 'pending' && (selected.user === user.id || reviewing);
+  const ownsBooking = selected?.user === user.id;
+  const canEdit = selected?.status === 'pending' && (ownsBooking || reviewing);
   const started = Date.parse(selected?.start_time) <= Date.now();
-  const canCancel = active.includes(selected?.status) && (reviewing || selected.user === user.id && !started);
+  const canCancel = active.includes(selected?.status) && (reviewing && !ownsBooking || !started && (ownsBooking || reviewing));
+  const canArchive = (!active.includes(selected?.status) || canCancel)
+    && (ownsBooking || review && can('bookings.delete_booking'));
 
   return <>
     <PageHeader title={t(review ? 'review' : 'bookings')} subtitle={t('timezone')}>
@@ -154,13 +170,13 @@ export function Bookings({ api, t, language, rooms, user, can, revision, changed
       {!detail.error && <div className="form-actions">
         {canEdit && <button className="button secondary" type="button" onClick={() => setModal({ type: 'edit', item: selected })}>{t('edit')}</button>}
         {reviewing && selected.status === 'pending' && <>
-          <button className="button primary" type="button" onClick={() => setModal({ type: 'approve', item: selected })}>{t('approve')}</button>
+          {!started && <button className="button primary" type="button" onClick={() => setModal({ type: 'approve', item: selected })}>{t('approve')}</button>}
           <button className="button secondary" type="button" onClick={() => setModal({ type: 'reject', item: selected })}>{t('reject')}</button>
         </>}
         {reviewing && selected.status === 'approved' && Date.parse(selected.end_time) <= Date.now() &&
           <button className="button primary" type="button" onClick={() => setModal({ type: 'complete', item: selected })}>{t('complete')}</button>}
         {canCancel && <button className="button secondary" type="button" onClick={() => setModal({ type: 'cancel', item: selected })}>{t('cancel')}</button>}
-        {(!active.includes(selected.status) || canCancel) && (selected.user === user.id || reviewing) &&
+        {canArchive &&
           <button className="button secondary" type="button" onClick={() => setModal({ type: 'archive', item: selected })}>{t('archive')}</button>}
       </div>}
     </Dialog>}

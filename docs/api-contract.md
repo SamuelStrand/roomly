@@ -27,9 +27,9 @@ All paths in the table are relative to `/api/v1/`. List controls `page` and
 | Space / `spaces/`                   | `building`, `space_type`, `name_translations`, `number`, `floor`, `capacity`, `is_active`                                   | `id`, FK IDs, localized names, `number`, `floor`, `capacity`, `is_active`, equipment summary                                                                                                         | `building`, `space_type`, `min_capacity`, `equipment`; `is_active` for staff with room view rights                                | Arailym Kabykenova |
 | SpaceEquipment / `space-equipment/` | `space`, `equipment`                                                                                                        | `id`, `space`, `equipment`                                                                                                                                                                           | `space`, `equipment` (planned, FIN-SPC-02)                                                                                        | Arailym Kabykenova |
 | OpeningHours / `opening-hours/`     | `OpeningHoursWriteSerializer`: `space`, `weekday`, `opens_at`, `closes_at`                                                  | `OpeningHoursReadSerializer`: `id`, input fields and localized `weekday_label`                                                                                                                       | `space`, `weekday`                                                                                                                | Danaya Aliyeva     |
-| BlockedPeriod / `blocked-periods/`  | `BlockedPeriodWriteSerializer`: `space`, offset-aware `start_time` and `end_time`, `reason_translations`                    | `BlockedPeriodReadSerializer`: `id`, `space`, timestamps and localized `reason`                                                                                                                      | `space`, local calendar `date`                                                                                                    | Danaya Aliyeva     |
-| Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose_translations`; applicant, status and review fields are assigned by the server   | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`, localized `status_display` | `space`, `status`                                                                                           | Kuanysh Tilenshi   |
-| Notification / `notifications/`     | Authorized create: `booking`, `recipient`, `message_translations`; PATCH: only `is_read`                                    | `id`, `booking`, `recipient`, localized `message`, `is_read`, `created_at`                                                                                                                           | `is_read=true` or `is_read=false`                                                                                                | Yerassyl Babayev   |
+| BlockedPeriod / `blocked-periods/`  | `space`, offset-aware `start_time` and `end_time`, `reason` | `id`, `space`, timestamps and localized `reason` | `space`, local calendar `date` | Danaya Aliyeva |
+| Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose`; applicant, status and review fields are assigned by the server | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`, localized `status_display` | `space`, `status` | Kuanysh Tilenshi |
+| Notification / `notifications/`     | Authorized create: `booking`, `message`, optional `recipient`; PATCH: only `is_read` | `id`, `booking`, `recipient`, localized `message`, `is_read`, `created_at` | `is_read=true` or `is_read=false` | Yerassyl Babayev |
 
 Use a write serializer for create and update, with `partial=True` for PATCH.
 Validate with `is_valid(raise_exception=True)`, then save through the existing
@@ -271,7 +271,7 @@ python manage.py test apps.api
 ```http
 POST /api/v1/bookings/
 {"space": 1,
- "purpose_translations": {"en": "Study", "ru": "Учёба", "kk": "Оқу"},
+ "purpose": "Study",
  "start_time": "2026-12-10T10:00:00+05:00",
  "end_time": "2026-12-10T11:00:00+05:00"}
 
@@ -291,17 +291,19 @@ POST /api/v1/bookings/
 | cancel   | pending, approved | owner before the start; manager any time on someone else's booking |
 | complete | approved, ended   | staff with `change_booking`              |
 
-`reject` needs the reason in three languages:
+`reject` accepts a single reason.
 
 ```json
 {
-  "rejection_reason_translations": {
-    "en": "Busy",
-    "ru": "Занято",
-    "kk": "Бос емес"
-  }
+  "rejection_reason": "Busy"
 }
 ```
+
+Existing clients can still submit `purpose_translations` and
+`rejection_reason_translations` with all three language versions.
+The API also accepts single-text `reason` for blocked periods and `message`
+for manually created notifications. A manual notice defaults to the booking's
+applicant when the caller omits `recipient`.
 
 Wrong actor: 403 (404 if the booking is not visible). Wrong current status:
 400 `forbidden_transition`. Early `complete`: 400 `not_ended`. The stored

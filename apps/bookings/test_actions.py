@@ -53,7 +53,7 @@ class BookingActionTest(ActionFixture, APITestCase):
             ("rejected", "Бос емес"),
         )
 
-    def test_reject_requires_three_languages(self) -> None:
+    def test_reject_requires_a_reason_or_complete_legacy_payload(self) -> None:
         booking = self.stored()
         before = self.snapshot(booking)
 
@@ -62,6 +62,16 @@ class BookingActionTest(ActionFixture, APITestCase):
                 response = self.act(booking, "reject", data=data)
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertEqual(self.snapshot(booking), before)
+
+    def test_reject_accepts_one_reason(self) -> None:
+        booking = self.stored()
+        response = self.act(
+            booking, "reject", data={"rejection_reason": "Аудитория занята"}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data["rejection_reason"], "Аудитория занята")
+        booking.refresh_from_db()
+        self.assertEqual(booking.rejection_reason_kk, "Аудитория занята")
 
     def test_wrong_actor_changes_nothing(self) -> None:
         booking = self.stored()

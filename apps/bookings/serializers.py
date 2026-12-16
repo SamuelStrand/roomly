@@ -14,6 +14,7 @@ from apps.abstracts.translations import (
     TranslatedFieldsSerializerMixin,
     TranslatedTextField,
     TranslationsSerializer,
+    get_language_codes,
 )
 from apps.bookings.models import Booking
 from apps.spaces.models import Space
@@ -49,6 +50,8 @@ class BookingReadSerializer(ModelSerializer):
 class BookingWriteSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
     """POST and PATCH input. Applicant, status and review fields are not here."""
 
+    single_text_fields = ("purpose",)
+
     class Meta:
         model = Booking
         translated_fields = ("purpose",)
@@ -66,9 +69,28 @@ class BookingFilter(Serializer):
 
 
 class RejectSerializer(Serializer):
-    """The reason is stored in all three languages."""
+    """Accept the moderator's reason or the existing translated payload."""
 
-    rejection_reason_translations = TranslationsSerializer()
+    rejection_reason = CharField(required=False)
+    rejection_reason_translations = TranslationsSerializer(required=False)
+
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        reason = attrs.pop("rejection_reason", None)
+        translations = attrs.get("rejection_reason_translations")
+        if reason is not None and translations is not None:
+            raise ValidationError(
+                {"rejection_reason": _("Provide one text or its translations.")}
+            )
+        if reason is not None:
+            attrs["rejection_reason_translations"] = dict.fromkeys(
+                get_language_codes(), reason
+            )
+        elif translations is None:
+            raise ValidationError(
+                {"rejection_reason": _("A rejection reason is required to reject a booking.")},
+                code="required",
+            )
+        return attrs
 
 
 class AvailabilitySerializer(Serializer):

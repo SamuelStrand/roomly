@@ -17,6 +17,8 @@ x-app: &app
     ROOMLY_POSTGRES_PORT: "5432"
     ROOMLY_REDIS_HOST: redis
     ROOMLY_REDIS_PORT: "6379"
+    ROOMLY_RESEND_API_KEY: "${ROOMLY_RESEND_API_KEY:-}"
+    ROOMLY_EMAIL_FROM: "${ROOMLY_EMAIL_FROM:-}"
   networks:
     - backend
 
@@ -84,6 +86,9 @@ services:
     restart: unless-stopped
     depends_on: *app-dependencies
     command: ["celery", "-A", "settings:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    networks:
+      - backend
+      - worker_egress
 
   beat:
     <<: *app
@@ -116,6 +121,7 @@ services:
 networks:
   backend:
     internal: true
+  worker_egress: {}
 
 volumes:
   postgres_data:

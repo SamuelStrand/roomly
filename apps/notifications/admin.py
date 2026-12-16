@@ -9,10 +9,7 @@ from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
-from apps.abstracts.translations import (
-    TranslatedFieldsFormMixin,
-    get_translated_value,
-)
+from apps.abstracts.translations import get_translated_value
 from apps.bookings.models import Booking
 from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
@@ -22,10 +19,8 @@ MESSAGE_PREVIEW_LENGTH = 80
 Fieldsets = tuple[tuple[str, dict[str, Any]], ...]
 
 
-class NotificationAdminForm(TranslatedFieldsFormMixin, forms.ModelForm):
-    """Ask for all three texts when operators add a notice."""
-
-    translated_fields = ("message",)
+class NotificationAdminForm(forms.ModelForm):
+    """Set the recipient and localized fallbacks for a handwritten notice."""
 
     def clean(self) -> dict[str, Any]:
         """Set the applicant before Django checks the model."""
@@ -33,6 +28,8 @@ class NotificationAdminForm(TranslatedFieldsFormMixin, forms.ModelForm):
         booking = data.get("booking")
         if booking is not None:
             self.instance.recipient_id = booking.user_id
+        if self.instance._state.adding and "message" in data:
+            self.instance.message_ru = self.instance.message_kk = data["message"]
         return data
 
 
@@ -127,8 +124,6 @@ class NotificationAdmin(ModelAdmin):
                 "fields": (
                     "booking",
                     "message",
-                    "message_ru",
-                    "message_kk",
                 ),
             },
         ),

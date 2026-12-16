@@ -1,4 +1,5 @@
-from datetime import date
+from collections.abc import Sequence
+from datetime import date, datetime
 
 from celery import shared_task
 from celery.utils.log import get_task_logger
@@ -6,11 +7,12 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 from django.core.cache import cache
-from django.core.mail import send_mail
 from django.utils import timezone, translation
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from redis.exceptions import RedisError
 
+from apps.abstracts.email import send_roomly_email
 from apps.abstracts.translations import get_language_codes, get_translated_value
 from apps.schedules.models import OpeningHours
 from apps.schedules.permissions import staff_can, visible_timetable_rooms
@@ -45,7 +47,16 @@ def refresh_room_timetable(space_id: int, generation: str) -> None:
             )
 
 
-def send_once(key: str, subject: str, body: str, email: str, timeout: int) -> bool:
+def send_once(
+    key: str,
+    subject: str,
+    body: str,
+    email: str,
+    timeout: int,
+    *,
+    path: str,
+    items: Sequence[str],
+) -> bool:
     """Send an email only once within the specified cache timeout."""
     if not settings.ROOMLY_EMAIL_ENABLED:
         return False
@@ -53,7 +64,7 @@ def send_once(key: str, subject: str, body: str, email: str, timeout: int) -> bo
     if not cache.add(key, True, timeout=timeout):
         return False
     try:
-        count = send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [email])
+        count = send_roomly_email(subject, body, email, path=path, items=items)
         if count != 1:
             raise OSError("Email backend did not accept the message.")
     except OSError:
@@ -84,27 +95,34 @@ def send_timetable_copy(
     with translation.override(get_preferred_language(user)):
         data = build_timetable(space_id, date.fromisoformat(start), days)
         subject = _("Timetable for room %(room)s") % {"room": room.number}
-        lines = []
+        items = []
         for day in data["days"]:
+            day_date = date.fromisoformat(day["date"])
             opening = day["opening"]
             hours = _("Closed")
             if opening:
-                hours = f"{opening['opens_at']} – {opening['closes_at']}"
-            lines.append(f"{day['date']} ({day['weekday_label']}): {hours}")
+                hours = f"{opening['opens_at'][:5]}–{opening['closes_at'][:5]}"
+            lines = [f"{date_format(day_date, 'DATE_FORMAT')} · {day['weekday_label']}", hours]
             for block in day["blocked_periods"]:
+                block_start = datetime.fromisoformat(block["start_time"])
+                block_end = datetime.fromisoformat(block["end_time"])
+                end_label = "24:00" if block_end.date() > day_date else block_end.strftime("%H:%M")
                 lines.append(
                     _("Blocked: %(start)s – %(end)s")
                     % {
-                        "start": block["start_time"],
-                        "end": block["end_time"],
+                        "start": block_start.strftime("%H:%M"),
+                        "end": end_label,
                     }
                 )
+            items.append("\n".join(lines))
         sent = send_once(
             f"schedules:email:{request_id}",
             subject,
-            "\n".join(lines),
+            "",
             user.email,
             timeout=COPY_TTL,
+            path=f"/#schedule?room={space_id}",
+            items=items,
         )
         logger.info("Timetable email result request_id=%s sent=%s", request_id, sent)
 
@@ -134,17 +152,18 @@ def audit_rooms_without_opening_hours() -> None:
     for user in staff:
         with translation.override(get_preferred_language(user)):
             subject = _("Active rooms without weekly opening hours")
-            body = [
-                _("Rooms without weekly opening hours on %(date)s:") % {"date": today}
-            ]
+            body = _("Rooms without weekly opening hours on %(date)s:") % {"date": today}
+            items = []
             for room in rooms:
                 name = get_translated_value(room, "name")
                 building = get_translated_value(room.building, "name")
-                body.append(f"#{room.pk} | {room.number} | {name} | {building}")
+                items.append(f"{room.number} · {name} · {building}")
             send_once(
                 f"schedules:audit:{today}:{user.pk}",
                 subject,
-                "\n".join(body),
+                body,
                 user.email,
                 timeout=AUDIT_TTL,
+                path="/#manage",
+                items=items,
             )

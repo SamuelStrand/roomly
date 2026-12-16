@@ -347,3 +347,21 @@ msgstr "«%(name)s» қолданбасының модельдері"
 
 msgid "Date"
 msgstr "Күн"
+
+msgid "Open Roomly"
+msgstr "Roomly-ді ашу"
+
+msgid "Booking request received"
+msgstr "Брондау өтінімі қабылданды"
+
+msgid "Booking confirmed"
+msgstr "Брондау расталды"
+
+msgid "Booking declined"
+msgstr "Брондау өтінімі қабылданбады"
+
+msgid "Booking cancelled"
+msgstr "Брондаудың күші жойылды"
+
+msgid "Provide one text or its translations."
+msgstr "Бір мәтінді немесе оның аудармаларын енгізіңіз."

@@ -69,7 +69,9 @@ export default function Explore({ api, t, language, catalog, onBooked, goSchedul
         const end = [Math.floor((start + 30) / 60), (start + 30) % 60].map(part => String(part).padStart(2, '0')).join(':');
         const interval = apiDateRange(filters.date, time, end);
         if (Date.parse(interval.start) <= now) continue;
-        if ((await api.request(queryPath('bookings/availability/', { space: candidate.id, ...interval }))).available) return candidate;
+        if ((await api.request(queryPath('bookings/availability/', { space: candidate.id, ...interval }))).available) {
+          return { ...candidate, suggestedSlot: { start: time, end } };
+        }
       }
       return null;
     }));
@@ -122,11 +124,13 @@ export default function Explore({ api, t, language, catalog, onBooked, goSchedul
         {catalogData && <div className="catalog-refine">
           <label><span className="sr-only">{t('building')}</span><select value={draft.building} onChange={event => {
             update('building')(event);
-            setFilters({ ...draft, building: event.target.value });
+            const building = event.target.value;
+            setFilters(current => ({ ...current, building }));
           }}><option value="">{t('building')}</option>{catalogData.buildings.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label><span className="sr-only">{t('equipment')}</span><select value={draft.equipment} onChange={event => {
             update('equipment')(event);
-            setFilters({ ...draft, equipment: event.target.value });
+            const equipment = event.target.value;
+            setFilters(current => ({ ...current, equipment }));
           }}><option value="">{t('equipment')}</option>{catalogData.equipment.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           {Object.values(draft).some(Boolean) && <button type="button" className="link-button" onClick={clear}>{t('clear')}</button>}
         </div>}
@@ -151,6 +155,7 @@ export default function Explore({ api, t, language, catalog, onBooked, goSchedul
     </Dialog>}
     {room && booking && <RoomBooking
       api={api} t={t} date={filters.date} rooms={catalogData?.rooms || []} space={room.id}
+      suggestedSlot={room.suggestedSlot}
       close={() => setBooking(false)} onSaved={onBooked}
     />}
   </>;

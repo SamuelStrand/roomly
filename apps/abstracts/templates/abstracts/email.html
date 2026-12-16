@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="{{ language }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>{{ subject }}</title>
+    <style>
+      :root { color-scheme: light dark; supported-color-schemes: light dark; }
+      @media only screen and (max-width: 480px) {
+        .outer { padding: 20px 12px !important; }
+        .inner { padding-left: 22px !important; padding-right: 22px !important; }
+        .headline { font-size: 27px !important; line-height: 33px !important; }
+      }
+      @media (prefers-color-scheme: dark) {
+        .backdrop { background-color: #101725 !important; }
+        .card { background-color: #1a2435 !important; border-color: #31415d !important; }
+        .ink { color: #eef3ff !important; }
+        .text { color: #aebcd3 !important; }
+        .item { background-color: #22324a !important; border-color: #31415d !important; }
+        .accent { color: #a3bdff !important; }
+      }
+    </style>
+  </head>
+  <body class="backdrop" style="margin:0;padding:0;background-color:#f0f5fc;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="backdrop" style="background-color:#f0f5fc;">
+      <tr>
+        <td class="outer" align="center" style="padding:40px 18px;font-family:Arial,'Segoe UI',sans-serif;">
+          <!--[if mso]><table role="presentation" width="580" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="card" style="max-width:580px;background-color:#ffffff;border:1px solid #dce5f2;border-top:4px solid #1352ed;border-radius:20px;">
+            <tr>
+              <td class="inner" style="padding:30px 36px 22px;">
+                <a href="{{ action_url }}" class="ink" style="color:#101b30;text-decoration:none;font-size:24px;font-weight:800;letter-spacing:-1px;">roomly<span class="accent" style="color:#1352ed;">.</span></a>
+              </td>
+            </tr>
+            <tr>
+              <td class="inner" style="padding:0 36px 8px;overflow-wrap:anywhere;">
+                <h1 class="headline ink" style="color:#101b30;font-size:33px;line-height:39px;font-weight:750;letter-spacing:-1px;margin:0 0 20px;">{{ subject }}</h1>
+                {% for paragraph in paragraphs %}
+                  <p class="text" style="color:#526279;font-size:16px;line-height:25px;margin:0 0 14px;">{{ paragraph|linebreaksbr }}</p>
+                {% endfor %}
+                {% if items %}
+                  <ul class="ink" style="margin:0 0 8px;padding:0;list-style:none;color:#101b30;">
+                    {% for item in items %}
+                      <li class="item" style="background-color:#f0f5fc;border:1px solid #dce5f2;border-left:3px solid #1352ed;border-radius:8px;padding:12px 15px;margin:0 0 8px;font-size:15px;line-height:23px;">{{ item|linebreaksbr }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td class="inner" style="padding:8px 36px 34px;">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                  <tr><td bgcolor="#1352ed" style="background-color:#1352ed;border-radius:10px;">
+                    <a href="{{ action_url }}" style="display:inline-block;border:1px solid #1352ed;border-radius:10px;padding:12px 19px;color:#ffffff!important;font-size:15px;line-height:20px;font-weight:700;text-decoration:none;">{{ action_label }}</a>
+                  </td></tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+          <!--[if mso]></td></tr></table><![endif]-->
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

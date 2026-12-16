@@ -5,7 +5,7 @@ from celery import shared_task
 from django.conf import settings
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.cache import cache
-from django.core.mail import get_connection, send_mail
+from django.core.mail import get_connection
 from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.dateparse import parse_datetime
@@ -16,6 +16,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from apps.abstracts.email import send_roomly_email
 from apps.users.language import get_preferred_language
 from apps.users.models import CustomUser
 
@@ -45,6 +46,8 @@ def deliver_account_email(
     subject: Promise,
     template_name: str,
     changed_at: str | None = None,
+    *,
+    path: str = "/#explore",
 ) -> None:
     """Render and send one account email for the given event."""
     if not settings.ROOMLY_EMAIL_ENABLED:
@@ -55,7 +58,8 @@ def deliver_account_email(
         logger.info("event=account_email_skipped event_id=%s", event_id)
         return
 
-    with translation.override(get_preferred_language(user)):
+    language = get_preferred_language(user)
+    with translation.override(language):
         context = {"full_name": user.full_name}
         if changed_at is not None:
             moment = parse_datetime(changed_at)
@@ -66,7 +70,6 @@ def deliver_account_email(
                 "DATETIME_FORMAT",
             )
         body = render_to_string(template_name, context)
-        localized_subject = str(subject)
 
     key = f"users:account-email:{event_id}"
     if not cache.add(key, "sending", timeout=EMAIL_CLAIM_TTL):
@@ -76,14 +79,11 @@ def deliver_account_email(
         raise RetryableEmailError("This event is already being processed.")
 
     try:
-        sent = send_mail(
-            localized_subject,
-            body,
-            None,
-            [user.email],
-            fail_silently=False,
-            connection=get_connection(timeout=EMAIL_TIMEOUT),
-        )
+        with translation.override(language):
+            sent = send_roomly_email(
+                str(subject), body, user.email, path=path,
+                connection=get_connection(timeout=EMAIL_TIMEOUT),
+            )
         if sent != 1:
             raise RetryableEmailError("The email backend returned no delivery.")
     except Exception as error:
@@ -131,6 +131,7 @@ def send_password_change_alert(user_id: int, event_id: str, changed_at: str) -> 
         _("Roomly password changed"),
         "users/email/password_changed.txt",
         changed_at,
+        path="/#account",
     )
 
 

@@ -351,3 +351,21 @@ msgstr "Модели приложения «%(name)s»"
 
 msgid "Date"
 msgstr "Дата"
+
+msgid "Open Roomly"
+msgstr "Открыть Roomly"
+
+msgid "Booking request received"
+msgstr "Заявка на бронирование получена"
+
+msgid "Booking confirmed"
+msgstr "Бронирование подтверждено"
+
+msgid "Booking declined"
+msgstr "Заявка на бронирование отклонена"
+
+msgid "Booking cancelled"
+msgstr "Бронирование отменено"
+
+msgid "Provide one text or its translations."
+msgstr "Укажите один текст или его переводы."

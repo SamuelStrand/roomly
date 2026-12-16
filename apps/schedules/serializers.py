@@ -111,7 +111,9 @@ class BlockedPeriodWriteSerializer(
     TranslatedFieldsSerializerMixin,
     ScheduleSerializer,
 ):
-    """Read the block and its three reasons."""
+    """Write a block with a reason and keep existing localized reads."""
+
+    single_text_fields = ("reason",)
 
     start_time = AwareDateTimeField()
     end_time = AwareDateTimeField()

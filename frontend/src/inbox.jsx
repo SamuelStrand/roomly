@@ -1,29 +1,26 @@
 import { useState } from 'react';
 import { Archive, Bell, CheckCheck, Mail, Plus } from 'lucide-react';
 import { dateLabel } from './time';
-import { Confirm, Dialog, Empty, ErrorMessage, Field, LoadState, PageHeader, Segmented, TranslationFields, readTranslations, useAction, useQuery } from './ui';
+import { Confirm, Dialog, Empty, ErrorMessage, Field, LoadState, PageHeader, Segmented, useAction, useQuery } from './ui';
 
 function ComposeNotice({ api, t, close, changed }) {
   const action = useAction();
-  return <Dialog title={t('add')} t={t} close={close} wide>
+  return <Dialog title={t('add')} t={t} close={close}>
     <form onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       action.run(async () => {
         await api.request('notifications/', 'POST', {
           booking: Number(data.get('booking')),
-          recipient: Number(data.get('recipient')),
-          message_translations: readTranslations(data, 'message'),
+          message: data.get('message').trim(),
         });
         close();
         changed('saved');
       });
     }}>
-      <div className="form-grid">
-        <Field label={t('booking')}><input type="number" min="1" name="booking" required /></Field>
-        <Field label={t('recipient')}><input type="number" min="1" name="recipient" required /></Field>
-      </div>
-      <TranslationFields label={t('message')} name="message" required />
+      <Field label={t('bookingId')}><input type="number" min="1" name="booking" required /></Field>
+      <p className="form-note">{t('noticeRecipient')}</p>
+      <Field label={t('message')}><textarea name="message" rows={4} required /></Field>
       <ErrorMessage error={action.error} t={t} />
       <div className="form-actions"><button className="button primary" disabled={action.busy} type="submit">{t('save')}</button></div>
     </form>

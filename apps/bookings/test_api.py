@@ -115,7 +115,7 @@ class BookingCreateTest(BookingApiFixture, APITestCase):
             ("Study", "Учёба", "Оқу"),
         )
 
-    def test_create_requires_three_languages(self) -> None:
+    def test_legacy_payload_requires_all_languages(self) -> None:
         response = self.client.post(
             LIST_URL,
             self.payload(purpose_translations={"en": "Study"}),
@@ -124,6 +124,23 @@ class BookingCreateTest(BookingApiFixture, APITestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Booking.objects.count(), 0)
+
+    def test_booking_accepts_and_edits_single_text(self) -> None:
+        payload = self.payload(purpose="  Подготовка к экзамену  ")
+        payload.pop("purpose_translations")
+        created = self.client.post(LIST_URL, payload, format="json")
+        self.assertEqual(created.status_code, 201, created.content)
+        booking = Booking.objects.get()
+        self.assertEqual(created.data["purpose"], "Подготовка к экзамену")
+        updated = self.client.patch(
+            detail_url(booking), {"purpose": "Жоба талқылауы"}, format="json"
+        )
+        self.assertEqual(updated.status_code, 200, updated.content)
+        booking.refresh_from_db()
+        self.assertEqual(
+            (booking.purpose, booking.purpose_ru, booking.purpose_kk),
+            ("Жоба талқылауы",) * 3,
+        )
 
     def test_invalid_rooms_dates_overlap(self) -> None:
         self.stored(hour=10)
@@ -314,9 +331,9 @@ class BookingArchiveTest(BookingApiFixture, APITestCase):
                 self.assertIsNotNone(booking.deleted_at)
 
 
-class BookingAdminTranslationTest(BookingApiFixture, APITestCase):
+class BookingAdminTextTest(BookingApiFixture, APITestCase):
 
-    def test_admin_requires_all_languages_when_one_changes(self) -> None:
+    def test_admin_can_add_a_booking_in_one_language(self) -> None:
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -325,12 +342,11 @@ class BookingAdminTranslationTest(BookingApiFixture, APITestCase):
                 "user": self.user.pk,
                 "space": self.room.pk,
                 "purpose": "Study",
-                "purpose_ru": "Учёба",
-                "purpose_kk": "",
                 **self.split("start_time", 10),
                 **self.split("end_time", 11),
             },
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(Booking.objects.count(), 0)
+        self.assertEqual(response.status_code, 302)
+        booking = Booking.objects.get()
+        self.assertEqual((booking.purpose, booking.purpose_ru, booking.purpose_kk), ("Study",) * 3)

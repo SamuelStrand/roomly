@@ -9,7 +9,7 @@ from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
-from apps.abstracts.translations import TranslatedFieldsFormMixin, get_translated_value
+from apps.abstracts.translations import get_translated_value
 from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.spaces.locking import SpaceLockForm, lock_for_write
 from apps.spaces.models import Space
@@ -147,8 +147,12 @@ class OpeningHoursAdmin(ModelAdmin):
         return super().get_queryset(request).select_related("space")
 
 
-class BlockedPeriodForm(TranslatedFieldsFormMixin, SpaceLockForm):
-    translated_fields = ("reason",)
+class BlockedPeriodForm(SpaceLockForm):
+    def clean(self):
+        data = super().clean()
+        if "reason" in self.changed_data and "reason" in data:
+            self.instance.reason_ru = self.instance.reason_kk = data["reason"]
+        return data
 
 
 @admin.register(BlockedPeriod)
@@ -169,7 +173,7 @@ class BlockedPeriodAdmin(ModelAdmin):
         ),
         (
             _("Unavailable interval"),
-            {"fields": ("start_time", "end_time", "reason", "reason_ru", "reason_kk")},
+            {"fields": ("start_time", "end_time", "reason")},
         ),
         (
             _("Record information"),

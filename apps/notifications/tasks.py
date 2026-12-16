@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 from contextlib import suppress
 from datetime import datetime, timedelta
 from smtplib import (
@@ -11,15 +12,15 @@ from uuid import uuid4
 
 from celery import Task, shared_task
 from django.conf import settings
-from django.core.mail import get_connection, send_mail
+from django.core.mail import get_connection
 from django.core.mail.backends.base import BaseEmailBackend
 from django.db import transaction
 from django.db.models import Q, QuerySet
-from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from kombu.exceptions import OperationalError
 
+from apps.abstracts.email import send_roomly_email
 from apps.abstracts.translations import get_translated_value
 from apps.api.rate_limit import get_client
 from apps.notifications.models import Notification
@@ -63,27 +64,22 @@ def due_deliveries(now: datetime) -> QuerySet[Notification]:
     )
 
 
-def render_notice_body(introduction: str, content: str) -> str:
-    """Render the plaintext body."""
-    return render_to_string(
-        "notifications/email.txt", {"introduction": introduction, "content": content}
-    )
-
-
 def send_notice_email(
     address: str,
     subject: str,
     body: str,
     *,
     connection: BaseEmailBackend | None = None,
+    items: Sequence[str] = (),
 ) -> None:
     """Send one message."""
 
-    sent = send_mail(
+    sent = send_roomly_email(
         subject,
         body,
-        None,
-        [address],
+        address,
+        path="/#inbox",
+        items=items,
         connection=connection or get_connection(timeout=EMAIL_TIMEOUT_SECONDS),
     )
 
@@ -181,13 +177,16 @@ def deliver_notification_email(notification_id: int) -> str:
         before_send = False
 
         with translation.override(get_preferred_language(notice.recipient)):
+            subject = {
+                "booking-submitted": _("Booking request received"),
+                "booking-approved": _("Booking confirmed"),
+                "booking-rejected": _("Booking declined"),
+                "booking-cancelled": _("Booking cancelled"),
+            }.get((notice.event_key or "").partition(":")[0], _("Roomly booking notice"))
             send_notice_email(
                 notice.recipient.email,
-                _("Roomly booking notice"),
-                render_notice_body(
-                    _("You have a new booking notification."),
-                    get_translated_value(notice, "message"),
-                ),
+                subject,
+                get_translated_value(notice, "message"),
                 connection=connection,
             )
 
@@ -319,13 +318,7 @@ def send_unread_digest(self: Task, user_id: int) -> str:
 
     with translation.override(get_preferred_language(recipient)):
         subject = _("Roomly unread notifications")
-        content = "\n\n".join(
-            get_translated_value(notice, "message") for notice in notices
-        )
-
-        body = render_notice_body(
-            _("Your latest unread booking notifications:"), content
-        )
+        items = [get_translated_value(notice, "message") for notice in notices]
 
         connection = get_connection(timeout=EMAIL_TIMEOUT_SECONDS)
 
@@ -354,8 +347,9 @@ def send_unread_digest(self: Task, user_id: int) -> str:
             send_notice_email(
                 recipient.email,
                 subject,
-                body,
+                _("Your latest unread booking notifications:"),
                 connection=connection,
+                items=items,
             )
 
             if not client.eval(
