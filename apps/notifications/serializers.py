@@ -1,48 +1,71 @@
+from collections.abc import Mapping
+from typing import Any
+
 from django.utils.translation import gettext_lazy as _
 from rest_framework.serializers import ModelSerializer, ValidationError
 
-from apps.abstracts.translations import TranslatedFieldsSerializerMixin
+from apps.abstracts.translations import (
+    TranslatedTextField,
+)
 from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
 
 
-class NotificationSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
-    """Render localized inbox item and accept translated text on creation."""
+class NotificationReadSerializer(ModelSerializer):
+    """Show a localized inbox item."""
+
+    message = TranslatedTextField()
 
     class Meta:
         model = Notification
-        fields = ("id", "booking", "recipient", "message", "is_read", "created_at")
-        translated_fields = ("message", )
-        read_only_fields = ("id", "created_at")
+        fields = ("id", "booking", "recipient", "message", "is_read", "created_at",)
+        read_only_fields = fields
 
-    def get_fields(self):
-        """make a read statet writable only when editing existing notice."""
-        fields = super().get_fields()
-        fields["is_read"].read_only = self.instance is None
-        return fields
 
-    def to_internal_value(self, data):
+class NotificationCreateSerializer(ModelSerializer):
+    """Validate a new noyice and its three texts."""
+
+    class Meta:
+        model = Notification
+        fields = ("booking", "recipient", "message")
+        read_only_fields = ("message",)
+
+    def create(
+        self,
+        validated_data: dict[str, Any]
+    ) -> Notification:
+        record_notification(Notification(**validated_data))
+
+
+class NotificationReadStateSerializer(ModelSerializer):
+    """Change only the read state."""
+
+    class Meta:
+        model = Notification
+        fields = ("is_read",)
+
+    def to_internal_value(self, data: Any) -> dict[str, Any]:
         """Reject attempts to edite immutable details."""
-        if self.instance is not None and hasattr(data, "keys"):
+        if isinstance(data, Mapping):
             errors = {
                 field: [_("Only the read state can be changed.")]
-                for field in set(data) - {"is_read"}
+                for field in data 
+                if field != {"is_read"}
             }
             if errors:
                 raise ValidationError(errors, code="immutable")
-
+    
         return super().to_internal_value(data)
 
-    def create(self, validated_data):
-        """Run the existing booking and message checks before saving."""
-
-        return record_notification(Notification(**validated_data))
-
-    def update(self, instance, validated_data):
+    def update(
+        self, 
+        instance: Notification, 
+        validated_data: dict[str, Any],
+    ):
         """Persist just read and its update timestamp."""
 
         if "is_read" in validated_data:
             instance.is_read = validated_data["is_read"]
             instance.save(update_fields=("is_read", "updated_at"))
-
+    
         return instance
