@@ -217,7 +217,10 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
             with transaction.atomic():
                 lock_usable_admin_ids()
                 return super().changeform_view(
-                    request, object_id, form_url, extra_context,
+                    request,
+                    object_id,
+                    form_url,
+                    extra_context,
                 )
         return super().changeform_view(request, object_id, form_url, extra_context)
 

@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from django.conf import settings
 from django.contrib.auth import authenticate
@@ -258,7 +258,9 @@ class PreferredLanguageSerializer(UserInputSerializer):
     class Meta:
         model = CustomUser
         fields = ("preferred_language",)
-        extra_kwargs = {"preferred_language": {"required": True}}
+        extra_kwargs: ClassVar[dict[str, dict[str, bool]]] = {
+            "preferred_language": {"required": True}
+        }
 
 
 def save_user(serializer: UserInputSerializer) -> CustomUser:
@@ -269,9 +271,13 @@ def save_user(serializer: UserInputSerializer) -> CustomUser:
     except IntegrityError as error:
         email = serializer.validated_data.get("email")
         pk = getattr(serializer.instance, "pk", None)
-        matching_users = CustomUser.objects.alias(
-            normalized_email=Lower(Trim("email")),
-        ).filter(normalized_email=email).exclude(pk=pk)
+        matching_users = (
+            CustomUser.objects.alias(
+                normalized_email=Lower(Trim("email")),
+            )
+            .filter(normalized_email=email)
+            .exclude(pk=pk)
+        )
         if email and matching_users.exists():
             raise serializers.ValidationError(
                 {

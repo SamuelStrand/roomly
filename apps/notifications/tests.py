@@ -8,7 +8,7 @@ TEXT = {"en": "Approved", "ru": "Одобрено", "kk": "Мақұлданды"
 
 
 class NotificationTests(BookingApiFixture, APITestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.booking = self.stored()
         self.notice = Notification.objects.create(
@@ -19,7 +19,7 @@ class NotificationTests(BookingApiFixture, APITestCase):
         )
         self.detail = f"{URL}{self.notice.pk}/"
 
-    def test_create_requires_permission_and_translations(self):
+    def test_create_requires_permission_and_translations(self) -> None:
         data = {"booking": self.booking.pk, "recipient": self.owner.pk}
         self.assertEqual(self.client.post(URL, data, format="json").status_code, 403)
         self.user.preferred_language = "ru"
@@ -33,7 +33,7 @@ class NotificationTests(BookingApiFixture, APITestCase):
         created = Notification.objects.get(pk=response.data["id"])
         self.assertEqual(created.message_kk, TEXT["kk"])
 
-    def test_patch_only_read_state(self):
+    def test_patch_only_read_state(self) -> None:
         self.owner.preferred_language = "kk"
         self.owner.save()
         response = self.client.patch(self.detail, {"is_read": True}, format="json")
@@ -49,7 +49,7 @@ class NotificationTests(BookingApiFixture, APITestCase):
         response = self.client.patch(self.detail, {"is_read": False}, format="json")
         self.assertFalse(response.data["is_read"])
 
-    def test_recipient_and_deleted_items(self):
+    def test_recipient_and_deleted_items(self) -> None:
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(URL).data["count"], 0)
         self.assertEqual(
@@ -60,7 +60,7 @@ class NotificationTests(BookingApiFixture, APITestCase):
         self.assertEqual(self.client.get(self.detail).status_code, 404)
         self.assertEqual(self.client.get(URL).data["count"], 0)
 
-    def test_filter_before_pagination(self):
+    def test_filter_before_pagination(self) -> None:
         for _ in range(2):
             Notification.objects.create(
                 booking=self.booking, recipient=self.owner, message="Read", is_read=True

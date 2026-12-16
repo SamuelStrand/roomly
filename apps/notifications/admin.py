@@ -17,6 +17,8 @@ from apps.bookings.models import Booking
 from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
 
+MESSAGE_PREVIEW_LENGTH = 80
+
 Fieldsets = tuple[tuple[str, dict[str, Any]], ...]
 
 
@@ -206,8 +208,8 @@ class NotificationAdmin(ModelAdmin):
 
         message = get_translated_value(obj, "message").strip()
 
-        if len(message) > 80:
-            return f"{message[:77]}..."
+        if len(message) > MESSAGE_PREVIEW_LENGTH:
+            return message[: MESSAGE_PREVIEW_LENGTH - len("...")] + "..."
 
         return message
 

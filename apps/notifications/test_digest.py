@@ -14,11 +14,12 @@ from apps.notifications.tasks import (
     deliver_notification_email,
     send_unread_digest,
 )
+from apps.users.models import CustomUser
 
 
 @override_settings(ROOMLY_EMAIL_ENABLED=True)
 class DigestTests(BookingApiFixture, TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.notice = Notification.objects.create(
             recipient=self.owner, booking=self.stored(), message="Digest"
@@ -27,17 +28,17 @@ class DigestTests(BookingApiFixture, TestCase):
         self.task_id = uuid4().hex
         self.key = self.key_for(self.owner, self.task_id)
 
-    def key_for(self, user, task_id):
+    def key_for(self, user: CustomUser, task_id: str) -> str:
         key = f"{settings.REDIS_KEY_PREFIX}:digest:{user.pk}:{task_id}"
         self.addCleanup(self.redis.delete, key)
         return key
 
-    def send(self, user, task_id):
+    def send(self, user: CustomUser, task_id: str) -> str:
         return send_unread_digest.apply(
             args=[user.pk], task_id=task_id, throw=True
         ).get()
 
-    def test_duplicate_and_independent_deliveries(self):
+    def test_duplicate_and_independent_deliveries(self) -> None:
         self.assertEqual(self.send(self.owner, self.task_id), "sent")
         self.assertEqual(self.redis.get(self.key), b"sent")
         self.assertIn(
@@ -59,7 +60,7 @@ class DigestTests(BookingApiFixture, TestCase):
             [[self.owner.email], [self.owner.email], [self.other.email]],
         )
 
-    def test_running_claim_and_expiry(self):
+    def test_running_claim_and_expiry(self) -> None:
         self.redis.set(self.key, "running:new", ex=60)
         self.assertEqual(self.send(self.owner, self.task_id), "running")
         for ttl in (0, DIGEST_CLAIM_TTL):
@@ -71,7 +72,7 @@ class DigestTests(BookingApiFixture, TestCase):
         self.assertEqual(self.send(self.owner, self.task_id), "sent")
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_open_failure_releases_claim(self):
+    def test_open_failure_releases_claim(self) -> None:
         with patch("apps.notifications.tasks.get_connection") as connection:
             connection.return_value.open.side_effect = OSError
             with self.assertRaises(OSError):
@@ -79,7 +80,7 @@ class DigestTests(BookingApiFixture, TestCase):
         self.assertIsNone(self.redis.get(self.key))
         self.assertEqual(self.send(self.owner, self.task_id), "sent")
 
-    def test_notification_retry(self):
+    def test_notification_retry(self) -> None:
         self.notice.delivery_state = Notification.DeliveryState.PENDING
         self.notice.save()
         with patch("apps.notifications.tasks.get_connection") as connection:

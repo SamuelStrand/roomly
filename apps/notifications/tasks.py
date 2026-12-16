@@ -208,7 +208,10 @@ def deliver_notification_email(notification_id: int) -> str:
         )
 
         logger.warning(
-            "event=notification_email_failed notification_id=%s attempt=%s error_type=%s",
+            (
+                "event=notification_email_failed notification_id=%s "
+                "attempt=%s error_type=%s"
+            ),
             notice.pk,
             notice.attempt_count,
             type(exc).__name__,
@@ -256,7 +259,10 @@ def retry_pending_deliveries() -> dict[str, int]:
             deliver_notification_email.delay(notification_id)
         except OperationalError as exc:
             logger.warning(
-                "event=notification_retry_publish_failed notification_id=%s error_type=%s",
+                (
+                    "event=notification_retry_publish_failed "
+                    "notification_id=%s error_type=%s"
+                ),
                 notification_id,
                 type(exc).__name__,
             )

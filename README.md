@@ -430,6 +430,7 @@ def perform_create(self, serializer):
     save_with_locks(booking)
     serializer.instance = booking
 
+
 def perform_update(self, serializer):
     booking = serializer.instance
     for field, value in serializer.validated_data.items():

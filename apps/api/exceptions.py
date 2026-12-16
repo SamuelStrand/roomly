@@ -8,8 +8,8 @@ from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import (
     APIException,
     ErrorDetail,
-    ValidationError,
     NotFound,
+    ValidationError,
 )
 from rest_framework.response import Response
 from rest_framework.settings import api_settings

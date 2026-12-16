@@ -1,6 +1,9 @@
+from typing import ClassVar
+
 from django.apps.registry import Apps
 from django.db import migrations
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
+from django.db.migrations.operations.base import Operation
 
 
 def normalize_addresses(apps: Apps, schema_editor: BaseDatabaseSchemaEditor) -> None:
@@ -27,7 +30,9 @@ def normalize_addresses(apps: Apps, schema_editor: BaseDatabaseSchemaEditor) -> 
 
 
 class Migration(migrations.Migration):
-    dependencies = [("users", "0002_customuser_preferred_language")]
-    operations = [
+    dependencies: ClassVar[list[tuple[str, str]]] = [
+        ("users", "0002_customuser_preferred_language")
+    ]
+    operations: ClassVar[list[Operation]] = [
         migrations.RunPython(normalize_addresses, migrations.RunPython.noop),
     ]

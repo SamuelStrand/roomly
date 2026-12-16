@@ -40,7 +40,10 @@ def would_remove_last_admin(
 def archive_user(user_id: int) -> None:
     """Deactivate and archive an account while preserving its relationships."""
     if would_remove_last_admin(
-        user_id, is_active=False, is_staff=False, is_superuser=False,
+        user_id,
+        is_active=False,
+        is_staff=False,
+        is_superuser=False,
     ):
         raise Conflict(
             _("The last active superuser cannot be archived."),

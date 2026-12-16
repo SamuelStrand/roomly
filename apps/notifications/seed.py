@@ -5,6 +5,7 @@ from apps.bookings.models import Booking
 from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
 
+
 def seed_unread_notifications(booking: Booking, recipient_id: int) -> Notification:
     """Add one local notice without email."""
 
@@ -20,5 +21,5 @@ def seed_unread_notifications(booking: Booking, recipient_id: int) -> Notificati
             message_ru="Проверьте своё демонстрационное бронирование в Roomly.",
             message_kk="Roomly жүйесіндегі үлгі брондауыңызды тексеріңіз.",
         ),
-        request_email = False,
+        request_email=False,
     )

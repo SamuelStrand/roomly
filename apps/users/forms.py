@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, ClassVar
 
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
 from django.core.exceptions import ValidationError
@@ -31,7 +31,7 @@ class CustomUserCreationForm(BaseUserCreationForm):
             "groups",
             "user_permissions",
         )
-        field_classes = {}
+        field_classes: ClassVar[dict[str, type]] = {}
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Style required password inputs without changing validation."""
@@ -67,7 +67,7 @@ class CustomUserChangeForm(UserChangeForm):
             "groups",
             "user_permissions",
         )
-        field_classes = {}
+        field_classes: ClassVar[dict[str, type]] = {}
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Style the password hash when the Admin exposes that field."""
@@ -95,9 +95,7 @@ class CustomUserChangeForm(UserChangeForm):
         cleaned = super().clean()
         account = self.instance
         flags = ("is_active", "is_staff", "is_superuser")
-        if account.pk is None or not any(
-            flag in self.changed_data for flag in flags
-        ):
+        if account.pk is None or not any(flag in self.changed_data for flag in flags):
             return cleaned
 
         if would_remove_last_admin(
