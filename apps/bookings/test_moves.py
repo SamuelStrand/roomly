@@ -8,11 +8,14 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 from django.db import connection, transaction
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient, APITestCase, APITransactionTestCase
 
 from apps.bookings.models import Booking
+from apps.bookings.services import update_booking
 from apps.bookings.test_actions import ActionFixture
 from apps.bookings.test_api import detail_url
+from apps.bookings.test_rules import RulesFixture
 from apps.bookings.tests import ThreadMixin
 from apps.notifications.models import Notification
 from apps.spaces.models import Space
@@ -119,3 +122,151 @@ class WaitingAcrossStartTest(ThreadMixin, ClockFixture, APITransactionTestCase):
             403,
             "cancel_after_start",
         )
+
+
+class MoveRuleTest(ClockFixture, APITestCase):
+
+    def deactivate_owner(self) -> None:
+        self.owner.is_active = False
+        self.owner.save()
+
+    def test_owner_cannot_move_from_the_start_onwards(self) -> None:
+        changes = {
+            "room": {"space": self.other_room.pk},
+            "start": {"start_time": self.at(15).isoformat(),
+                      "end_time": self.at(16).isoformat()},
+            "end": {"end_time": self.at(13).isoformat()},
+        }
+        for minute in (0, 1):
+            self.clock(11, minute)
+            for name, data in changes.items():
+                with self.subTest(minute=minute, change=name):
+                    self.assert_refused(
+                        lambda data=data: self.send(data=data), 403, "move_after_start"
+                    )
+
+    def test_owner_can_move_before_the_start(self) -> None:
+        response = self.move()
+
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_purpose_is_not_a_move(self) -> None:
+        self.clock(11, 1)
+
+        response = self.send(
+            data={"purpose_translations": {"en": "Exam", "ru": "Экзамен", "kk": "Емтихан"}}
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_staff_can_move_a_started_request_to_the_future(self) -> None:
+        self.clock(11, 1)
+
+        response = self.move(user=self.manager)
+
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_staff_room_move_needs_a_future_interval(self) -> None:
+        self.clock(11, 1)
+
+        self.assert_refused(
+            lambda: self.send(data={"space": self.other_room.pk}, user=self.manager),
+            400,
+            "start_in_past",
+        )
+
+    def test_staff_own_request_follows_the_owner_rule(self) -> None:
+        Booking.objects.filter(pk=self.request_.pk).update(user=self.manager)
+        self.clock(11, 1)
+
+        self.assert_refused(
+            lambda: self.move(user=self.manager), 403, "move_after_start"
+        )
+
+    def test_staff_move_keeps_the_pending_only_rule(self) -> None:
+        Booking.objects.filter(pk=self.request_.pk).update(
+            status=Booking.Status.APPROVED
+        )
+        self.clock(11, 1)
+
+        self.assert_refused(
+            lambda: self.move(user=self.manager), 400, "details_locked"
+        )
+
+    def test_room_only_move_needs_an_active_applicant(self) -> None:
+        self.deactivate_owner()
+
+        self.assert_refused(
+            lambda: self.send(data={"space": self.other_room.pk}, user=self.manager),
+            400,
+            "inactive_user",
+        )
+
+    def test_staff_move_needs_an_active_applicant(self) -> None:
+        self.deactivate_owner()
+        self.clock(11, 1)
+
+        self.assert_refused(
+            lambda: self.move(user=self.manager), 400, "inactive_user"
+        )
+
+    def test_staff_move_needs_an_active_target(self) -> None:
+        self.other_room.is_active = False
+        self.other_room.save()
+        data = {
+            "space": self.other_room.pk,
+            "start_time": self.at(15).isoformat(),
+            "end_time": self.at(16).isoformat(),
+        }
+
+        self.assert_refused(
+            lambda: self.send(data=data, user=self.manager), 400, "inactive_space"
+        )
+
+    def test_the_stored_start_is_read_under_the_lock(self) -> None:
+        """update() leaves updated_at alone, so only a re-read sees it."""
+        loaded = Booking.objects.get(pk=self.request_.pk)
+        Booking.objects.filter(pk=loaded.pk).update(
+            start_time=self.at(10), end_time=self.at(11)
+        )
+
+        with self.assertRaises(PermissionDenied):
+            update_booking(loaded, {"space": self.other_room}, self.owner)
+
+
+class AdminMoveRuleTest(ClockFixture, RulesFixture, APITestCase):
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.clock(11, 1)
+
+    def test_own_started_request_cannot_be_moved(self) -> None:
+        Booking.objects.filter(pk=self.request_.pk).update(user=self.user)
+
+        response = self.admin_change(self.request_, 15)
+
+        self.assertEqual(self.form_codes(response), {"move_after_start"})
+        self.request_.refresh_from_db()
+        self.assertEqual(self.request_.start_time, self.at(11))
+
+    def test_a_field_error_is_not_reported_as_a_move(self) -> None:
+        Booking.objects.filter(pk=self.request_.pk).update(user=self.user)
+
+        response = self.admin_change(
+            self.request_, 11, user=self.user.pk, start_time_1="not a time"
+        )
+
+        self.assertNotIn("move_after_start", self.form_codes(response))
+        self.assertIn("invalid", self.form_codes(response))
+
+    def test_room_only_move_needs_an_active_applicant(self) -> None:
+        self.clock(10, 59)
+        self.deactivate()
+
+        response = self.admin_change(self.request_, 11, space=self.other_room.pk)
+
+        self.assertEqual(self.form_codes(response), {"inactive_user"})
+
+    def deactivate(self) -> None:
+        self.owner.is_active = False
+        self.owner.save()

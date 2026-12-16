@@ -1,7 +1,11 @@
 from typing import Any
 
+from django.core.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied
+
 from apps.abstracts.translations import TranslatedFieldsFormMixin
 from apps.bookings.models import Booking
+from apps.bookings.services import check_can_move
 from apps.spaces.locking import SpaceLockForm
 
 
@@ -30,3 +34,16 @@ class BookingAdminForm(TranslatedFieldsFormMixin, SpaceLockForm):
                 for choice in Booking.Status.choices
                 if choice[0] in reachable
             ]
+
+    def clean(self) -> dict[str, Any]:
+        cleaned_data = super().clean()
+        if not self.instance._state.adding:
+            # super() took the locks, so this is the row the write replaces.
+            stored = Booking.objects.get(pk=self.instance.pk)
+            try:
+                check_can_move(stored, cleaned_data, self.user)
+            except PermissionDenied as error:
+                raise ValidationError(
+                    str(error.detail), code="move_after_start"
+                ) from error
+        return cleaned_data
