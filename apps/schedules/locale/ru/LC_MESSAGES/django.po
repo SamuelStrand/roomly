@@ -146,3 +146,6 @@ msgstr "Комната должна быть открыта с 12:00 до 14:00.
 
 msgid "The maintenance slot is busy."
 msgstr "Время обслуживания занято."
+
+msgid "Opening hours already exist for this room and weekday."
+msgstr "Для этой комнаты уже заданы часы работы на этот день недели."

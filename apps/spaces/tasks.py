@@ -61,6 +61,7 @@ def export_room_inventory(job_id: str) -> None:
     update_export(job_id, job, status=STATUS_READY, content=content)
     logger.info("Room export ready job_id=%s", job_id)
 
+
 @shared_task
 def build_room_usage_summary() -> dict[str, int]:
     """

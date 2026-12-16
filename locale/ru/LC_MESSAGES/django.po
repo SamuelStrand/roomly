@@ -36,17 +36,318 @@ msgid "Room booking administration"
 msgstr "Управление бронированием аудиторий"
 
 #: settings/base.py
-msgid "Overview"
-msgstr "Обзор"
-
-#: settings/base.py
-msgid "Administration"
-msgstr "Администрирование"
-
-#: settings/base.py
 msgid "Users"
 msgstr "Пользователи"
 
 #: settings/base.py
 msgid "Groups"
 msgstr "Группы"
+
+msgid "Dashboard"
+msgstr "Главная"
+
+msgid "Users and Groups"
+msgstr "Пользователи и группы"
+
+msgid "Roomly Administration"
+msgstr "Управление Roomly"
+
+msgid "Roomly Admin"
+msgstr "Администрирование Roomly"
+
+msgid "Spaces"
+msgstr "Помещения"
+
+msgid "Buildings"
+msgstr "Корпуса"
+
+msgid "Space types"
+msgstr "Типы помещений"
+
+msgid "Equipment"
+msgstr "Оборудование"
+
+msgid "Bookings"
+msgstr "Бронирования"
+
+msgid "Schedules"
+msgstr "Расписание"
+
+msgid "Opening hours"
+msgstr "Часы работы"
+
+msgid "Blocked periods"
+msgstr "Периоды блокировки"
+
+msgid "Notifications"
+msgstr "Уведомления"
+
+msgid "All applications"
+msgstr "Все приложения"
+
+msgid "Type to search"
+msgstr "Введите запрос"
+
+msgid "Search apps and models..."
+msgstr "Поиск приложений и моделей…"
+
+msgid "Apply Filters"
+msgstr "Применить фильтры"
+
+msgid "Reset filters"
+msgstr "Сбросить фильтры"
+
+msgid "Filters"
+msgstr "Фильтры"
+
+msgid "Run"
+msgstr "Выполнить"
+
+msgid "Add row"
+msgstr "Добавить строку"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "System"
+msgstr "Системная"
+
+msgid "Go back"
+msgstr "Назад"
+
+msgid "No results found"
+msgstr "Ничего не найдено"
+
+msgid "Nothing matched your search"
+msgstr "По вашему запросу ничего не найдено"
+
+msgid "Recent searches"
+msgstr "Недавние запросы"
+
+msgid "No data"
+msgstr "Нет данных"
+
+msgid "This page yielded into no results. Create a new item or reset your filters."
+msgstr "Здесь пока нет записей. Создайте запись или сбросьте фильтры."
+
+msgid "Available shortcuts"
+msgstr "Сочетания клавиш"
+
+msgid "General"
+msgstr "Общие"
+
+msgid "Global shortcuts"
+msgstr "Общие сочетания клавиш"
+
+msgid "Changelist shortcuts"
+msgstr "Действия со списком"
+
+msgid "Command tool shortcuts"
+msgstr "Команды поиска"
+
+msgid "Open command tool"
+msgstr "Открыть панель команд"
+
+msgid "Open shortcuts list"
+msgstr "Открыть список сочетаний клавиш"
+
+msgid "Toggle sidebar"
+msgstr "Показать или скрыть боковую панель"
+
+msgid "Toggle dark/light mode"
+msgstr "Сменить тему"
+
+msgid "Toggle filter"
+msgstr "Показать или скрыть фильтр"
+
+msgid "Toggle password visibility"
+msgstr "Показать или скрыть пароль"
+
+msgid "Create new record"
+msgstr "Создать запись"
+
+msgid "Navigate"
+msgstr "Перемещение"
+
+msgid "Open selection"
+msgstr "Открыть выбранное"
+
+msgid "Open selection in new tab"
+msgstr "Открыть выбранное в новой вкладке"
+
+msgid "Close"
+msgstr "Закрыть"
+
+#, python-format
+msgid "Select %s to change"
+msgstr "Выберите запись для изменения (%s)"
+
+msgid "Given token not valid for any token type"
+msgstr "Токен не соответствует ни одному из допустимых типов."
+
+msgid "Token is invalid"
+msgstr "Недействительный токен."
+
+msgid "Token is expired"
+msgstr "Срок действия токена истёк."
+
+msgid "Token has wrong type"
+msgstr "Неверный тип токена."
+
+msgid "Authorization header must contain two space-delimited values"
+msgstr "Заголовок Authorization должен содержать два значения через пробел."
+
+msgid "Select"
+msgstr "Выбрать"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Submit"
+msgstr "Отправить"
+
+msgid "Return to site"
+msgstr "Вернуться на сайт"
+
+msgid "This item will be deleted."
+msgstr "Эта запись будет удалена."
+
+msgid "You have been successfully logged out from the administration"
+msgstr "Вы вышли из панели управления."
+
+msgid "Forgotten your password or username?"
+msgstr "Забыли пароль или имя пользователя?"
+
+msgid "After you've created a user, you’ll be able to edit more user options."
+msgstr "После создания пользователя вы сможете изменить дополнительные параметры."
+
+msgid "Summary"
+msgstr "Сводка"
+
+msgid "Objects"
+msgstr "Объекты"
+
+msgid "You don’t have permission to view or edit anything."
+msgstr "У вас нет прав на просмотр или редактирование."
+
+msgid "This object doesn’t have a change history. It probably wasn’t added via this admin site."
+msgstr "У объекта нет истории изменений. Возможно, он был добавлен вне панели управления."
+
+msgid "Recent actions"
+msgstr "Последние действия"
+
+msgid "Yes, I’m sure"
+msgstr "Да, я уверен"
+
+msgid "No, take me back"
+msgstr "Нет, вернуться"
+
+msgid "View"
+msgstr "Просмотреть"
+
+msgid "Remove from sorting"
+msgstr "Исключить из сортировки"
+
+msgid "Toggle sorting"
+msgstr "Изменить порядок сортировки"
+
+msgid "Show counts"
+msgstr "Показать количество"
+
+msgid "Hide counts"
+msgstr "Скрыть количество"
+
+msgid "Save and view"
+msgstr "Сохранить и просмотреть"
+
+msgid "Clear all filters"
+msgstr "Сбросить все фильтры"
+
+msgid "Please enter your old password, for security’s sake, and then enter your new password twice so we can verify you typed it in correctly."
+msgstr "Для безопасности введите старый пароль, а затем дважды введите новый."
+
+msgid "Select action"
+msgstr "Выберите действие"
+
+msgid "Select action to run"
+msgstr "Выберите действие для выполнения"
+
+msgid "Click to cancel"
+msgstr "Нажмите для отмены"
+
+msgid "Welcome back to"
+msgstr "С возвращением в"
+
+msgid "Authentication and Authorization"
+msgstr "Аутентификация и авторизация"
+
+msgid "Thanks for spending some quality time with the web site today."
+msgstr "Спасибо за работу на сайте."
+
+msgid "Empty"
+msgstr "Пусто"
+
+msgid "Not empty"
+msgstr "Не пусто"
+
+msgid "Enter the same password as before, for verification."
+msgstr "Повторите пароль для проверки."
+
+msgid "Hold down “Control”, or “Command” on a Mac, to select more than one."
+msgstr "Чтобы выбрать несколько вариантов, удерживайте Ctrl или Command на Mac."
+
+msgid "Specific permissions for this user."
+msgstr "Индивидуальные права пользователя."
+
+msgid "The groups this user belongs to. A user will get all permissions granted to each of their groups."
+msgstr "Группы пользователя. Пользователь получит все права этих групп."
+
+msgid "Your password can’t be a commonly used password."
+msgstr "Пароль не должен быть слишком распространённым."
+
+msgid "Your password can’t be entirely numeric."
+msgstr "Пароль не должен состоять только из цифр."
+
+msgid "Your password can’t be too similar to your other personal information."
+msgstr "Пароль не должен быть слишком похож на ваши личные данные."
+
+msgid "Add another %(model)s"
+msgstr "Добавить ещё один объект «%(model)s»"
+
+msgid "View selected %(model)s"
+msgstr "Просмотреть выбранный объект «%(model)s»"
+
+msgid "Change selected %(model)s"
+msgstr "Изменить выбранный объект «%(model)s»"
+
+#, python-format
+msgid "Your password must contain at least %(min_length)d character."
+msgid_plural "Your password must contain at least %(min_length)d characters."
+msgstr[0] "Пароль должен содержать не менее %(min_length)d символа."
+msgstr[1] "Пароль должен содержать не менее %(min_length)d символов."
+msgstr[2] "Пароль должен содержать не менее %(min_length)d символов."
+msgstr[3] "Пароль должен содержать не менее %(min_length)d символа."
+
+msgid "Select record"
+msgstr "Выбрать запись"
+
+msgid "Select all objects on this page for an action"
+msgstr "Выбрать все записи на странице для выполнения действия"
+
+msgid "Sorting priority: %(priority_number)s"
+msgstr "Приоритет сортировки: %(priority_number)s"
+
+msgid "Models in the %(name)s application"
+msgstr "Модели приложения «%(name)s»"
+
+msgid "Date"
+msgstr "Дата"

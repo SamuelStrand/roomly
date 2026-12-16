@@ -60,6 +60,10 @@ msgstr "Бұл электрондық пошта тіркелген."
 msgid "The last active superuser cannot be archived."
 msgstr "Соңғы белсенді суперпайдаланушыны мұрағаттауға болмайды."
 
+#: apps/users/forms.py
+msgid "Keep at least one active staff superuser."
+msgstr "Әкімшілік панельге кіре алатын кемінде бір белсенді суперпайдаланушы қалуы керек."
+
 #: apps/users/serializers.py
 msgid "The current password is incorrect."
 msgstr "Ағымдағы құпиясөз қате."
@@ -207,3 +211,7 @@ msgstr "Құпиясөздер сәйкес келмейді."
 #: apps/users/views.py
 msgid "Sign out before creating another account."
 msgstr "Жаңа аккаунт ашпас бұрын аккаунттан шығыңыз."
+
+#: apps/users/serializers.py
+msgid "Invalid or expired refresh token."
+msgstr "Жаңарту токені жарамсыз немесе мерзімі өткен."

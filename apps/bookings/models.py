@@ -16,6 +16,7 @@ from django.db.models import (
     TextField,
 )
 from django.utils import timezone as django_timezone
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
@@ -36,7 +37,6 @@ class Booking(AbstractBaseModel):
         CANCELLED = "cancelled", _("Cancelled")
         COMPLETED = "completed", _("Completed")
 
-
     TRANSITION_MESSAGE = _('Status cannot change from "%(old)s" to "%(new)s".')
 
     ACTIVE_STATUSES = (Status.PENDING, Status.APPROVED)
@@ -48,71 +48,71 @@ class Booking(AbstractBaseModel):
 
     user = ForeignKey(
         settings.AUTH_USER_MODEL,
-        verbose_name="Applicant",
+        verbose_name=_("Applicant"),
         on_delete=PROTECT,
         related_name="bookings",
     )
     space = ForeignKey(
         "spaces.Space",
-        verbose_name="Room",
+        verbose_name=_("Room"),
         on_delete=PROTECT,
         related_name="bookings",
     )
     purpose = CharField(
-        verbose_name="Purpose",
+        verbose_name=_("Purpose"),
         max_length=PURPOSE_MAX_LENGTH,
     )
     purpose_ru = CharField(
-        verbose_name="Purpose (Russian)",
+        verbose_name=_("Purpose (Russian)"),
         max_length=PURPOSE_MAX_LENGTH,
         blank=True,
     )
     purpose_kk = CharField(
-        verbose_name="Purpose (Kazakh)",
+        verbose_name=_("Purpose (Kazakh)"),
         max_length=PURPOSE_MAX_LENGTH,
         blank=True,
     )
     start_time = DateTimeField(
-        verbose_name="Start time",
+        verbose_name=_("Start time"),
     )
     end_time = DateTimeField(
-        verbose_name="End time",
+        verbose_name=_("End time"),
     )
     status = CharField(
-        verbose_name="Status",
+        verbose_name=_("Status"),
         max_length=STATUS_MAX_LENGTH,
         choices=Status.choices,
         default=Status.PENDING,
     )
     rejection_reason = TextField(
-        verbose_name="Rejection reason",
+        verbose_name=_("Rejection reason"),
         blank=True,
     )
     rejection_reason_ru = TextField(
-        verbose_name="Rejection reason (Russian)",
+        verbose_name=_("Rejection reason (Russian)"),
         blank=True,
     )
     rejection_reason_kk = TextField(
-        verbose_name="Rejection reason (Kazakh)",
+        verbose_name=_("Rejection reason (Kazakh)"),
         blank=True,
     )
     reviewed_by = ForeignKey(
         settings.AUTH_USER_MODEL,
-        verbose_name="Reviewed by",
+        verbose_name=_("Reviewed by"),
         on_delete=SET_NULL,
         related_name="reviewed_bookings",
         null=True,
         blank=True,
     )
     reviewed_at = DateTimeField(
-        verbose_name="Reviewed at",
+        verbose_name=_("Reviewed at"),
         null=True,
         blank=True,
     )
 
     class Meta:
-        verbose_name = "Booking"
-        verbose_name_plural = "Bookings"
+        verbose_name = _("Booking")
+        verbose_name_plural = _("Bookings")
         ordering = ("-start_time",)
         constraints = [
             CheckConstraint(
@@ -129,7 +129,11 @@ class Booking(AbstractBaseModel):
         ]
 
     def __str__(self) -> str:
-        return f"Booking #{self.pk} ({self.get_status_display()})"
+        # Not lazy: __str__ has to return a real str.
+        return gettext("Booking #%(pk)s (%(status)s)") % {
+            "pk": self.pk,
+            "status": self.get_status_display(),
+        }
 
     def clean(self) -> None:
         super().clean()
@@ -223,28 +227,29 @@ class Booking(AbstractBaseModel):
             saved.start_time,
             saved.end_time,
         )
+        room_changed = not is_new and self.space_id != saved.space_id
+        moved = rescheduled or room_changed
         approving = (
             not is_new
             and self.status == self.Status.APPROVED
             and saved.status != self.Status.APPROVED
         )
         if (
-            (is_new or rescheduled or approving)
+            (is_new or moved or approving)
             and self.start_time is not None
             and self.start_time <= now
         ):
             fail(_("Start time must be in the future."), "start_in_past")
 
         if (
-            (is_new or rescheduled or approving)
+            (is_new or moved or approving)
             and self.user_id
             and not self.user.is_active
         ):
             fail(_("The applicant's account is not active."), "inactive_user")
 
-        room_changed = not is_new and self.space_id != saved.space_id
         if (
-            (is_new or rescheduled or room_changed or approving)
+            (is_new or moved or approving)
             and self.space_id
             and not Space.objects.filter(pk=self.space_id, is_active=True).exists()
         ):

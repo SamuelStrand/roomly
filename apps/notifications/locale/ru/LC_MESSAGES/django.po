@@ -35,13 +35,13 @@ msgstr "Ошибка доставки"
 msgid "Is read"
 msgstr "Прочитано"
 
-msgid "Mark selected unread notification as read."
+msgid "Mark selected notifications as read"
 msgstr "Отметить выбранные уведомления как прочитанные."
 
 msgid "Message"
 msgstr "Сообщение"
 
-msgid "Message need to be filled."
+msgid "Enter a message."
 msgstr "Сообщение не может быть пустым."
 
 msgid "Message in Kazakh"
@@ -81,7 +81,7 @@ msgstr "Получатель"
 msgid "Recipient email"
 msgstr "Эл. почта получателя"
 
-msgid "Recipient should match booking creator"
+msgid "The recipient must be the person who made the booking."
 msgstr "Получатель должен совпадать с автором заявки."
 
 msgid "Roomly booking notice"
@@ -121,3 +121,7 @@ msgstr[0] "%(count)d уведомление отмечено как прочит
 msgstr[1] "%(count)d уведомления отмечены как прочитанные."
 msgstr[2] "%(count)d уведомлений отмечены как прочитанные."
 msgstr[3] "%(count)d уведомлений отмечено как прочитанное."
+
+#, python-format
+msgid "Notification #%(id)s"
+msgstr "Уведомление №%(id)s"

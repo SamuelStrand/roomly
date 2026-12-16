@@ -4,7 +4,7 @@ from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import ForeignKey, QuerySet
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
@@ -13,6 +13,22 @@ from apps.abstracts.translations import TranslatedFieldsFormMixin, get_translate
 from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.spaces.locking import SpaceLockForm, lock_for_write
 from apps.spaces.models import Space
+
+
+def room_label(room: Space) -> str:
+    return f"{room.number} {get_translated_value(room, 'name')}"
+
+
+@admin.display(description=_("Room"), ordering="space")
+def localized_room(obj: OpeningHours | BlockedPeriod) -> str:
+    return room_label(obj.space)
+
+
+class RoomFilter(admin.RelatedFieldListFilter):
+    def field_choices(
+        self, field: ForeignKey, request: HttpRequest, model_admin: ModelAdmin
+    ) -> list[tuple[int, str]]:
+        return [(room.pk, room_label(room)) for room in Space.objects.all()]
 
 
 class OpeningHoursInlineForm(forms.ModelForm):
@@ -42,7 +58,7 @@ class OpeningHoursInline(TabularInline):
     def has_delete_permission(
         self,
         request: HttpRequest,
-        obj: Any = None,
+        obj: Space | None = None,
     ) -> bool:
         """Prevent deleting opening hours through the inline."""
         return False
@@ -53,9 +69,13 @@ class OpeningHoursAdmin(ModelAdmin):
     """Configure the admin interface for opening hours."""
 
     form = SpaceLockForm
-    list_display = ("space", "weekday", "opens_at", "closes_at")
-    list_filter = ("space", "weekday")
-    search_fields = ("space__name",)
+    list_display = (localized_room, "weekday", "opens_at", "closes_at")
+    list_filter = (("space", RoomFilter), "weekday")
+    search_fields = (
+        "space__name",
+        "space__name_ru",
+        "space__name_kk",
+    )
     autocomplete_fields = ("space",)
     ordering = ("space", "weekday")
 
@@ -136,9 +156,9 @@ class BlockedPeriodAdmin(ModelAdmin):
     """Configure the admin interface for blocked periods."""
 
     form = BlockedPeriodForm
-    list_display = ("space", "start_time", "end_time", "localized_reason")
-    list_filter = ("space",)
-    search_fields = ("space__name", "reason")
+    list_display = (localized_room, "start_time", "end_time", "localized_reason")
+    list_filter = (("space", RoomFilter),)
+    search_fields = ("space__name", "space__name_ru", "space__name_kk", "reason")
     autocomplete_fields = ("space",)
     ordering = ("space", "start_time")
 
@@ -169,9 +189,15 @@ class BlockedPeriodAdmin(ModelAdmin):
         BlockedPeriod.objects.filter(pk=obj.pk).delete()
 
     @transaction.atomic
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(
+        self, request: HttpRequest, queryset: QuerySet[BlockedPeriod]
+    ) -> None:
         pairs = dict(queryset.values_list("pk", "space_id"))
-        list(Space.objects.filter(pk__in=pairs.values()).order_by("pk").select_for_update())
+        list(
+            Space.objects.filter(pk__in=pairs.values())
+            .order_by("pk")
+            .select_for_update()
+        )
         rows = BlockedPeriod.objects.filter(pk__in=pairs).order_by("pk")
         current_pairs = dict(rows.select_for_update().values_list("pk", "space_id"))
         if current_pairs != pairs:

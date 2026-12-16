@@ -84,7 +84,9 @@ class ContractExampleTests(APITestCase):
                     "number": [
                         {
                             "code": "min_value",
-                            "message": "Ensure this value is greater than or equal to 1.",
+                            "message": (
+                                "Ensure this value is greater than or equal to 1."
+                            ),
                         }
                     ],
                 },
@@ -96,7 +98,7 @@ class ContractExampleTests(APITestCase):
         self.client.logout()
         response = self.client.get(LIST_URL)
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
         self.assertEqual(
             response.json(),
             {
@@ -190,7 +192,9 @@ class ContractExampleTests(APITestCase):
                         "errors": {
                             "detail": {
                                 "code": code,
-                                "message": "This operation conflicts with existing data.",
+                                "message": (
+                                    "This operation conflicts with existing data."
+                                ),
                             },
                         },
                     },
@@ -220,61 +224,64 @@ class ContractExampleTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
 
+
 class LocalizedErrorTest(APITestCase):
     """Check that error codes stay the same while messages are translated"""
+
     @classmethod
-    def setUpTestData(cls)->None:
+    def setUpTestData(cls) -> None:
         """Create an admin and a building used by a room"""
-        cls.user=CustomUser.objects.create_superuser(
-            email="admin@example.com",full_name="Test admin"
+        cls.user = CustomUser.objects.create_superuser(
+            email="admin@example.com", full_name="Test admin"
         )
-        cls.building=Building.objects.create(name="Main")
+        cls.building = Building.objects.create(name="Main")
         Space.objects.create(
             building=cls.building,
             space_type=SpaceType.objects.create(name="Classroom"),
             name="Room101",
             number="101",
             floor=1,
-            capacity=10
+            capacity=10,
         )
-    def setUp(self)->None:
+
+    def setUp(self) -> None:
         """Sign in for the API requests"""
         self.client.force_login(self.user)
 
-    def use_language(self,language:str)->None:
-            """Save the language: the middleware reads it on each request"""
-            CustomUser.objects.filter(pk=self.user.pk).update(preferred_language=language)
+    def use_language(self, language: str) -> None:
+        """Save the language: the middleware reads it on each request"""
+        CustomUser.objects.filter(pk=self.user.pk).update(preferred_language=language)
 
-    def test_field_error(self)->None:
+    def test_field_error(self) -> None:
         """A DRF field error in three languages"""
-        messages={
-            "en":"Ensure this value is greater than or equal to 1.",
-            "ru":"Убедитесь, что это значение больше либо равно 1.",
-            "kk":"Бұл мән кемінде 1 болуы керек.",
+        messages = {
+            "en": "Ensure this value is greater than or equal to 1.",
+            "ru": "Убедитесь, что это значение больше либо равно 1.",
+            "kk": "Бұл мән кемінде 1 болуы керек.",
         }
-        for language,message in messages.items():
+        for language, message in messages.items():
             self.use_language(language)
             with self.subTest(language=language):
-                response=self.client.post(VALIDATE_URL,{"number":0},format="json")
+                response = self.client.post(VALIDATE_URL, {"number": 0}, format="json")
 
-                self.assertEqual(response.status_code,400)
+                self.assertEqual(response.status_code, 400)
                 self.assertEqual(
                     response.json(),
-                    {"errors":{"number":[{"code":"min_value","message":message}]}},
+                    {"errors": {"number": [{"code": "min_value", "message": message}]}},
                 )
 
-    def test_project_error(self)->None:
+    def test_project_error(self) -> None:
         """A ROOMLY conflict error from the project catalog."""
-        messages={
-            "en":"This record is referenced by other records.",
-            "ru":"На эту запись ссылаются другие записи.",
-            "kk":"Бұл жазбаға басқа жазбалар сілтеме жасайды.",
+        messages = {
+            "en": "This record is referenced by other records.",
+            "ru": "На эту запись ссылаются другие записи.",
+            "kk": "Бұл жазбаға басқа жазбалар сілтеме жасайды.",
         }
 
-        buildings=Building.objects.filter(pk=self.building.pk)
-        for language,message in messages.items():
+        buildings = Building.objects.filter(pk=self.building.pk)
+        for language, message in messages.items():
             self.use_language(language)
-            with(
+            with (
                 self.subTest(language=language),
                 patch.object(
                     ContractExampleViewSet,
@@ -282,11 +289,10 @@ class LocalizedErrorTest(APITestCase):
                     side_effect=buildings.delete,
                 ),
             ):
-                response=self.client.get(LIST_URL)
+                response = self.client.get(LIST_URL)
 
-                self.assertEqual(response.status_code,409)
+                self.assertEqual(response.status_code, 409)
                 self.assertEqual(
                     response.json(),
-                    {"errors":{"detail":{"code":"protected","message":message}}},
+                    {"errors": {"detail": {"code": "protected", "message": message}}},
                 )
-                

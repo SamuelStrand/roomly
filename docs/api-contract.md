@@ -16,7 +16,7 @@
 The table is the proposed Final contract for the five app owners. Entries marked
 “planned” are handoffs, so check the named card before publishing client examples.
 All paths in the table are relative to `/api/v1/`. List controls `page` and
-`page_size` are shared (bounded sizing is delivered by FIN-API-02).
+`page_size` are shared.
 
 | Model / collection                  | Write input                                                                                                                 | Read output                                                                                                                                                                                          | List filters                                                                                                                      | App owner          |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
@@ -28,8 +28,8 @@ All paths in the table are relative to `/api/v1/`. List controls `page` and
 | SpaceEquipment / `space-equipment/` | `space`, `equipment`                                                                                                        | `id`, `space`, `equipment`                                                                                                                                                                           | `space`, `equipment` (planned, FIN-SPC-02)                                                                                        | Arailym Kabykenova |
 | OpeningHours / `opening-hours/`     | `OpeningHoursWriteSerializer`: `space`, `weekday`, `opens_at`, `closes_at`                                                  | `OpeningHoursReadSerializer`: `id`, input fields and localized `weekday_label`                                                                                                                       | `space`, `weekday`                                                                                                                | Danaya Aliyeva     |
 | BlockedPeriod / `blocked-periods/`  | `BlockedPeriodWriteSerializer`: `space`, offset-aware `start_time` and `end_time`, `reason_translations`                    | `BlockedPeriodReadSerializer`: `id`, `space`, timestamps and localized `reason`                                                                                                                      | `space`, local calendar `date`                                                                                                    | Danaya Aliyeva     |
-| Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose_translations`; applicant, status and review fields are assigned by the server   | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`; localized `status_display` planned in FIN-BKG-01 | `space`, `status` (planned, FIN-BKG-01)                                                                                           | Kuanysh Tilenshi   |
-| Notification / `notifications/`     | Authorized create: `booking`, `recipient`, `message_translations`; PATCH: only `is_read`                                    | `id`, `booking`, `recipient`, localized `message`, `is_read`, `created_at`                                                                                                                           | `is_read=true` or `is_read=false` (planned, FIN-NTF-01)                                                                           | Yerassyl Babayev   |
+| Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose_translations`; applicant, status and review fields are assigned by the server   | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`, localized `status_display` | `space`, `status`                                                                                           | Kuanysh Tilenshi   |
+| Notification / `notifications/`     | Authorized create: `booking`, `recipient`, `message_translations`; PATCH: only `is_read`                                    | `id`, `booking`, `recipient`, localized `message`, `is_read`, `created_at`                                                                                                                           | `is_read=true` or `is_read=false`                                                                                                | Yerassyl Babayev   |
 
 Use a write serializer for create and update, with `partial=True` for PATCH.
 Validate with `is_valid(raise_exception=True)`, then save through the existing
@@ -56,7 +56,7 @@ Content-Type: application/json
 
 A list first applies permissions and queryset visibility, then validates and
 applies the resource filters, then uses stable ordering with a unique key, and
-finally counts and paginates the filtered rows. For example, after FIN-API-02,
+finally counts and paginates the filtered rows. For example,
 `GET /api/v1/opening-hours/?space=42&weekday=0&page_size=1` uses
 `(space_id, weekday, pk)` and returns `count`, `next`, `previous` and `results`.
 Keep summaries, timetable responses and downloads in their existing formats.
@@ -86,8 +86,57 @@ A missing or hidden resource returns the same 404 shape.
 
 ## Auth
 
-- Use SessionAuthentication and IsAuthenticated by default.
-- Each app checks its own permissions.
+Protected endpoints accept a Bearer access token or a Django session. Bearer
+is checked first. Each app enforces its own permissions for both methods.
+
+### JWT clients
+
+The Simple JWT and PyJWT versions are pinned in [requirements.txt](../requirements.txt).
+
+1. POST `/api/v1/auth/token/` with `email` and `password` in JSON. A successful
+   response returns 200 and the user's profile. Read `X-Access-Token` (15
+   minutes) and `X-Refresh-Token` (one day) from the response headers.
+2. Send `Authorization: Bearer <access>` on protected routes. For example,
+   GET `/api/v1/users/me/` works with an empty cookie jar.
+3. POST `/api/v1/auth/token/refresh/` with the refresh token in the JSON
+   field `refresh`. The response is 200 with an empty JSON object and a
+   new `X-Access-Token` header. Keep the original refresh token.
+
+Both token endpoints are limited separately to 10 requests per minute per
+IP. Never copy real credentials or token values into logs or shared exports.
+Invalid credentials and inactive accounts give the same login error (400).
+An invalid or expired token, or a token for a deactivated account, gives 401.
+
+#### Verification for FIN-USR-01
+
+The token request returned 200 with `X-Access-Token: <redacted>` and
+`X-Refresh-Token: <redacted>`. The refresh request returned 200 with a
+new `X-Access-Token: <redacted>` and an empty JSON object. The refreshed
+access token worked on `GET /api/v1/users/me/`.
+
+A student account was used for these requests on a temporary PostgreSQL
+database with Redis. Each Bearer request used an empty cookie jar.
+
+| App | GET route under `/api/v1/` | With Bearer | Guest |
+| --- | --- | --- | --- |
+| Users | `users/me/` | 200 | 401 |
+| Spaces | `spaces/` | 200 | 401 |
+| Schedules | `schedules/rooms/<id>/timetable/` | 200 | 401 |
+| Bookings | `bookings/` | 200 | 401 |
+| Notifications | `notifications/` | 200 | 401 |
+
+The same student received 403 on a staff-only export request. Once the
+account was deactivated, both Bearer access and refresh returned 401. The
+11th request to either token endpoint within one minute from the same IP
+returned 429 with `Retry-After`.
+
+### Browser sessions
+
+GET `/api/v1/auth/csrf/` to obtain a CSRF cookie and `csrf_token`. POST
+`/api/v1/auth/login/` with `email`, `password` and the `X-CSRFToken` header.
+Keep the session cookie and use the refreshed CSRF token for subsequent
+writes. POST `/api/v1/auth/logout/` ends the session. Separately issued
+JWTs retain their own expiration times.
 
 POST `/api/v1/auth/register/` accepts `email`, `full_name`, `password`, and
 `password_confirmation` from a guest. Obtain a CSRF token from
@@ -110,16 +159,18 @@ navigation. The API actions check permissions independently.
 
 ## Pagination
 
-- Use PageNumberPagination with 20 items per page.
-- Use `?page=2` for the second page.
-- Keep order stable.
+- The default size is 20 items per page. Use `?page=2&page_size=5` to request another size.
+- A positive size over 100 is capped at 100. A missian or invalid size uses 20.
+- The answer contains `count`, `next`, `previous` and `results`.
+- Sort by a stable key before counting and paging the visible, filtered rows.
 
 ## Errors
 
 | Status | Reason                                |
 | ------ | ------------------------------------- |
 | 400    | Invalid data                          |
-| 403    | Authentication or permission required |
+| 401    | Missing or invalid API credentials    |
+| 403    | Insufficient permissions or bad CSRF  |
 | 404    | Not found                             |
 | 405    | Method not allowed                    |
 | 409    | Conflict                              |
@@ -161,9 +212,14 @@ The response reports the selected language in `Content-Language`.
 
 ## API example
 
-- GET `/api/v1/example/?page=2` returns the second page with status 200.
-- POST `/api/v1/example/validate/` checks a JSON body such as `{"number": 1}`
-  and returns the checked data with status 200.
+- GET `/api/v1/example/?page=2` returns the second page with status 200 using `ExampleReadSerializer`.
+- GET `/api/v1/example/?number=2&page_size=1` returns one matching record with `count: 1`.
+- Invalid `number` values, such as `0` or `abc`, return a 400 field error.
+- POST `/api/v1/example/validate/` validates a JSON body such as `{"number": 1}` using `ExampleInputSerializer` and returns the validated data through `ExampleReadSerializer` with status 200.
+- GET `/api/v1/opening-hours/999999/` returns 404 for authorized staff if the resource does not exist. The error code remains `not_found`, while the message depends on the selected language:
+  - EN: Resource not found.
+  - RU: Ресурс не найден.
+  - KK: Ресурс табылмады.
 
 Sign in through the admin to get a session. Send the CSRF token in the
 `X-CSRFToken` header for the POST request.
@@ -179,14 +235,35 @@ python manage.py test apps.api
 `/api/v1/bookings/` and `/api/v1/bookings/{id}/`: GET, POST, PATCH, DELETE.
 
 - A signed-in account sees and changes its own bookings. Staff with
-  `view_booking` see all of them; staff with `change_booking` also manage them.
-  Someone else's booking returns 404. A visible booking you may not change
+  `view_booking` or `change_booking` see all of them; `change_booking` also
+  allows editing, moderating and cancelling them, but not archiving them.
+  A booking you cannot see returns 404. A visible booking you may not change
   returns 403.
 - The server sets `user`, `status` (`pending`), `reviewed_by` and `reviewed_at`.
+- Lists, details, actions and successful writes return the same fields.
+  `status` is a stable code, `status_display` is its name in the request language.
+- The list accepts `?status=pending` (one status code) and `?space=1` (one room
+  id), alone or together, before pagination. An invalid value returns 400; an
+  unknown room id returns an empty list.
 - Only a pending booking can be edited (`details_locked` otherwise).
 - DELETE archives the booking and cancels it if it is pending or approved.
-  After the start only a manager may do that (`cancel_after_start`, 403).
-  Archived bookings are hidden from the API and kept in the database.
+  Archived bookings are hidden from the API and kept in the database. Who may:
+
+  | Booking                             | DELETE needs                                                  |
+  | ----------------------------------- | ------------------------------------------------------------- |
+  | own, rejected/cancelled/completed   | nothing else                                                  |
+  | own, pending/approved               | the booking has not started (`cancel_after_start`, 403)       |
+  | someone else's, terminal            | staff who can see it, with `delete_booking`                   |
+  | someone else's, pending/approved    | staff with `change_booking` and `delete_booking`              |
+
+- An employee's own booking follows the owner rules for cancel and DELETE,
+  whatever their permissions, in the API and in Admin. `approve`, `reject` and
+  `complete` still need only `change_booking`, including on their own request.
+- Changing the room, the start or the end is a move. From the original start on,
+  only a manager may move someone else's pending request (`move_after_start`,
+  403). A move still needs a future start, an active applicant and an active room.
+- Permissions that depend on the time are checked after the room lock is taken:
+  a move, cancel or DELETE that waited across the start is refused.
 - Rule errors return 400 with a stable code: `time_order`, `start_in_past`,
   `multi_day`, `closed_hours`, `blocked`, `overlap`, `inactive_space`,
   `inactive_user`, `details_locked`, `stale`.
@@ -199,6 +276,7 @@ POST /api/v1/bookings/
  "end_time": "2026-12-10T11:00:00+05:00"}
 
 201 {"id": 5, "user": 2, "space": 1, "purpose": "Study", "status": "pending",
+     "status_display": "Pending",
      "rejection_reason": "", "reviewed_by": null, "reviewed_at": null, ...}
 ```
 
@@ -210,7 +288,7 @@ POST /api/v1/bookings/
 | -------- | ----------------- | ---------------------------------------- |
 | approve  | pending           | staff with `change_booking`              |
 | reject   | pending           | staff with `change_booking`              |
-| cancel   | pending, approved | owner before the start; manager any time |
+| cancel   | pending, approved | owner before the start; manager any time on someone else's booking |
 | complete | approved, ended   | staff with `change_booking`              |
 
 `reject` needs the reason in three languages:

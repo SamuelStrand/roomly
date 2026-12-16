@@ -29,14 +29,17 @@ class PreferredLanguageMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
+        """Select a language and allow verified JWT credentials to refine it."""
         if request.user.is_authenticated:
             language = get_preferred_language(request.user)
         else:
             language = get_anonymous_language(request)
-
         with translation.override(language):
             request.LANGUAGE_CODE = language
             response = self.get_response(request)
-            response.headers["Content-Language"] = language
-            patch_vary_headers(response, ("Accept-Language", "Cookie"))
-        return response
+            response.headers["Content-Language"] = request.LANGUAGE_CODE
+            patch_vary_headers(
+                response,
+                ("Accept-Language", "Cookie", "Authorization"),
+            )
+            return response

@@ -1,0 +1,149 @@
+Table CustomUser {
+  id bigint [pk, not null]
+  last_login timestamptz [null]
+  is_superuser boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  email varchar(150) [unique, not null]
+  full_name varchar(150) [not null]
+  password varchar(254) [not null]
+  phone varchar(30) [not null]
+  identity_number varchar(50) [not null]
+  role varchar(20) [not null]
+  preferred_language varchar(2) [not null]
+  is_active boolean [not null]
+  is_staff boolean [not null]
+  indexes {
+    (`lower(trim(email))`) [unique]
+  }
+}
+
+Table Building {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  name varchar(100) [unique, not null]
+  name_ru varchar(100) [not null]
+  name_kk varchar(100) [not null]
+}
+
+Table SpaceType {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  name varchar(100) [unique, not null]
+  name_ru varchar(100) [not null]
+  name_kk varchar(100) [not null]
+}
+
+Table Equipment {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  name varchar(100) [unique, not null]
+  name_ru varchar(100) [not null]
+  name_kk varchar(100) [not null]
+}
+
+Table Space {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  building_id bigint [not null, ref: > Building.id, note: 'on_delete=PROTECT']
+  space_type_id bigint [not null, ref: > SpaceType.id, note: 'on_delete=PROTECT']
+  name varchar(100) [not null]
+  name_ru varchar(100) [not null]
+  name_kk varchar(100) [not null]
+  number varchar(20) [not null]
+  floor integer [not null]
+  capacity integer [not null]
+  is_active boolean [not null]
+  indexes {
+    (building_id, number) [unique]
+  }
+}
+
+Table SpaceEquipment {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  space_id bigint [not null, ref: > Space.id, note: 'on_delete=CASCADE']
+  equipment_id bigint [not null, ref: > Equipment.id, note: 'on_delete=PROTECT']
+  indexes {
+    (space_id, equipment_id) [unique]
+  }
+}
+
+Table OpeningHours {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  space_id bigint [not null, ref: > Space.id, note: 'on_delete=PROTECT']
+  weekday integer [not null]
+  opens_at time [not null]
+  closes_at time [not null]
+  indexes {
+    (space_id, weekday) [unique]
+  }
+}
+
+Table BlockedPeriod {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  space_id bigint [not null, ref: > Space.id, note: 'on_delete=PROTECT']
+  start_time timestamptz [not null]
+  end_time timestamptz [not null]
+  reason varchar(255) [not null]
+  reason_ru varchar(255) [not null]
+  reason_kk varchar(255) [not null]
+}
+
+Table Booking {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  user_id bigint [not null, ref: > CustomUser.id, note: 'on_delete=PROTECT']
+  space_id bigint [not null, ref: > Space.id, note: 'on_delete=PROTECT']
+  purpose varchar(255) [not null]
+  purpose_ru varchar(255) [not null]
+  purpose_kk varchar(255) [not null]
+  start_time timestamptz [not null]
+  end_time timestamptz [not null]
+  status varchar(20) [not null]
+  rejection_reason text [not null]
+  rejection_reason_ru text [not null]
+  rejection_reason_kk text [not null]
+  reviewed_by_id bigint [null, ref: > CustomUser.id, note: 'on_delete=SET_NULL']
+  reviewed_at timestamptz [null]
+}
+
+Table Notification {
+  id bigint [pk, not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz [null]
+  recipient_id bigint [not null, ref: > CustomUser.id, note: 'on_delete=PROTECT']
+  booking_id bigint [not null, ref: > Booking.id, note: 'on_delete=PROTECT']
+  message text [not null]
+  message_ru text [not null]
+  message_kk text [not null]
+  is_read boolean [not null]
+  event_key varchar(120) [unique, null]
+  delivery_state varchar(16) [not null]
+  attempt_count smallint [not null]
+  next_attempt_at timestamptz [null]
+  claimed_until timestamptz [null]
+  sent_at timestamptz [null]
+}
+
+// 10 models, 106 columns, 11 foreign keys

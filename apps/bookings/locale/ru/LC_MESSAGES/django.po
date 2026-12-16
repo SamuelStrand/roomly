@@ -68,6 +68,9 @@ msgstr "Помещение закрыто в это время."
 msgid "The room is blocked during this interval."
 msgstr "Помещение заблокировано в это время."
 
+msgid "Only staff can move a booking request that has already started."
+msgstr "Начавшуюся заявку на бронирование может перенести только сотрудник."
+
 msgid "Only staff can cancel a booking that has already started."
 msgstr "Начавшееся бронирование может отменить только сотрудник."
 
@@ -86,3 +89,49 @@ msgstr "Ваше бронирование %(room)s, %(period)s (%(purpose)s), о
 #, python-format
 msgid "Your booking for %(room)s on %(period)s (%(purpose)s) has been cancelled."
 msgstr "Ваше бронирование %(room)s, %(period)s (%(purpose)s), отменено."
+
+msgid "Bookings"
+msgstr "Бронирования"
+
+#, python-format
+msgid "Booking #%(pk)s (%(status)s)"
+msgstr "Бронирование №%(pk)s (%(status)s)"
+
+msgid "Applicant"
+msgstr "Заявитель"
+
+msgid "Purpose"
+msgstr "Цель"
+
+msgid "Purpose (Russian)"
+msgstr "Цель (русский)"
+
+msgid "Purpose (Kazakh)"
+msgstr "Цель (казахский)"
+
+msgid "Status"
+msgstr "Статус"
+
+msgid "Rejection reason"
+msgstr "Причина отказа"
+
+msgid "Rejection reason (Russian)"
+msgstr "Причина отказа (русский)"
+
+msgid "Rejection reason (Kazakh)"
+msgstr "Причина отказа (казахский)"
+
+msgid "Reviewed by"
+msgstr "Рассмотрел"
+
+msgid "Reviewed at"
+msgstr "Дата рассмотрения"
+
+msgid "Request"
+msgstr "Заявка"
+
+msgid "Moderation"
+msgstr "Модерация"
+
+msgid "Timestamps"
+msgstr "Даты записи"

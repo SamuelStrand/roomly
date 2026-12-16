@@ -29,7 +29,7 @@ logger = get_task_logger(__name__)
 
 @shared_task
 def refresh_room_timetable(space_id: int, generation: str) -> None:
-    """Cache the timetable in each language."""
+    """Prewarm the timetable cache for a room in every supported language."""
     if not Space.objects.filter(pk=space_id).exists():
         return
 
@@ -46,8 +46,7 @@ def refresh_room_timetable(space_id: int, generation: str) -> None:
 
 
 def send_once(key: str, subject: str, body: str, email: str, timeout: int) -> bool:
-    """Send one email per key."""
-
+    """Send an email only once within the specified cache timeout."""
     if not settings.ROOMLY_EMAIL_ENABLED:
         return False
 
@@ -72,8 +71,7 @@ def send_once(key: str, subject: str, body: str, email: str, timeout: int) -> bo
 def send_timetable_copy(
     user_id: int, space_id: int, start: str, days: int, request_id: str
 ) -> None:
-    """Send the timetable to a staff member."""
-
+    """Generate a room timetable and send it to an authorized staff member."""
     user = get_user_model().objects.filter(pk=user_id).first()
     if not user or not user.email or not staff_can(user, OpeningHours, "view"):
         logger.info("Timetable email skipped request_id=%s", request_id)
@@ -118,8 +116,7 @@ def send_timetable_copy(
     max_retries=MAX_RETRIES,
 )
 def audit_rooms_without_opening_hours() -> None:
-    """List active rooms with no hours."""
-
+    """Notify authorized staff about active rooms without opening hours."""
     today = timezone.localdate().isoformat()
     rooms = list(
         Space.objects.filter(is_active=True, opening_hours__isnull=True)

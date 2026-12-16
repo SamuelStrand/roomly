@@ -13,6 +13,7 @@ from apps.spaces.tasks import refresh_catalog_cache
 
 logger = logging.getLogger(__name__)
 
+MAX_ATTEMPTS = 3
 CATALOG_MODELS = (Building, SpaceType, Equipment, Space, SpaceEquipment)
 
 
@@ -23,17 +24,23 @@ def catalog_changed(sender: type[Model], using: str, **kwargs: Any) -> None:
 
     def invalidate() -> None:
         """Runs only if the transaction was committed."""
-        try:
-            generation = new_generation()
-        except RedisError:
-            logger.warning("Could not invalidate the room catalog cache")
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                generation = new_generation()
+            except RedisError:
+                logger.warning(
+                    "Catalog invalidation failed model=%s attempt=%s",
+                    sender._meta.label,
+                    attempt,
+                )
+                continue
+            enqueue_on_commit(
+                refresh_catalog_cache,
+                event_id=f"catalog:{generation}",
+                args=(generation,),
+                using=using,
+            )
             return
-        enqueue_on_commit(
-            refresh_catalog_cache,
-            event_id=f"catalog:{generation}",
-            args=(generation,),
-            using=using,
-        )
 
     transaction.on_commit(invalidate, using=using, robust=True)
 

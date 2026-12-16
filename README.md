@@ -295,33 +295,37 @@ Available roles are Student, Teacher, Headman, and Moderator. A role is a profil
 attribute: access to Admin is controlled separately by `is_active`, `is_staff`,
 groups, and permissions.
 
-Superusers manage accounts, passwords, groups, and authorization. Authorized
-moderators can view user profiles; password and permission fields are hidden,
-and user changes remain restricted to superusers.
+Superusers manage accounts, passwords, groups, and permissions. Admin edits
+and API archiving protect the last active staff superuser. Marking a user as
+deleted in Admin preserves their active status. Archiving through the API
+deactivates the account and preserves related records.
 
 ### Set up a moderator
 
 Sign in as a superuser:
 
 1. Open **Groups** and create a group named **Moderators**.
-2. Assign the permissions listed below.
+2. Assign the permissions listed below. For an existing group, remove any
+   grants outside the table.
 3. Create or edit the moderator in **Users**.
 4. Set the role to **Moderator**, enable **Active** and **Staff**, and add the
    account to **Moderators**. Leave **Superuser** disabled.
-5. Set a password and sign in with that account to verify its access.
+5. Review direct permissions and other groups. Django combines their grants
+   with the Moderators group. Then sign in as the moderator to verify access.
 
-| Models | Moderator permissions |
+| Models | Default moderator permissions |
 | --- | --- |
-| CustomUser | View only |
 | Building, SpaceType, Equipment, Space, SpaceEquipment | View, add, change |
-| Booking | View, add, change |
 | OpeningHours, BlockedPeriod | View, add, change |
-| Notification | View, add, change; includes marking records as read |
-| Groups and authorization | No management permissions |
+| Booking | View, change |
+| Notification | Add |
+| CustomUser, Group, Permission | None |
 
-Moderator delete permissions are omitted. Superusers can remove one-off
-blocked periods. User passwords can be changed from the user's Admin card;
-ordinary profile edits preserve the existing password hash.
+`seed_showcase` assigns the same permissions directly to the local demo
+moderator. The default grants contain no delete permissions. Staff who need
+the limited API user directory can receive `users.view_customuser` separately.
+Superusers can change passwords from the user's Admin page. Ordinary profile
+edits preserve the existing password hash.
 
 ## Using Roomly Admin
 
@@ -425,6 +429,7 @@ def perform_create(self, serializer):
     booking = Booking(user=self.request.user, **serializer.validated_data)
     save_with_locks(booking)
     serializer.instance = booking
+
 
 def perform_update(self, serializer):
     booking = serializer.instance

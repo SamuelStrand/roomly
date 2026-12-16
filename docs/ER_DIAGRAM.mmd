@@ -1,0 +1,143 @@
+erDiagram
+    CustomUser {
+        bigint id PK
+        timestamptz last_login  "null"
+        boolean is_superuser
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        varchar_150 email UK
+        varchar_150 full_name
+        varchar_254 password
+        varchar_30 phone
+        varchar_50 identity_number
+        varchar_20 role
+        varchar_2 preferred_language
+        boolean is_active
+        boolean is_staff
+        unique_expr lower_trim_email "UNIQUE lower(trim(email))"
+    }
+    Building {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        varchar_100 name UK
+        varchar_100 name_ru
+        varchar_100 name_kk
+    }
+    SpaceType {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        varchar_100 name UK
+        varchar_100 name_ru
+        varchar_100 name_kk
+    }
+    Equipment {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        varchar_100 name UK
+        varchar_100 name_ru
+        varchar_100 name_kk
+    }
+    Space {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        bigint building_id FK
+        bigint space_type_id FK
+        varchar_100 name
+        varchar_100 name_ru
+        varchar_100 name_kk
+        varchar_20 number
+        integer floor
+        integer capacity
+        boolean is_active
+        unique_group building_id_number "UNIQUE"
+    }
+    SpaceEquipment {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        bigint space_id FK
+        bigint equipment_id FK
+        unique_group space_id_equipment_id "UNIQUE"
+    }
+    OpeningHours {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        bigint space_id FK
+        integer weekday
+        time opens_at
+        time closes_at
+        unique_group space_id_weekday "UNIQUE"
+    }
+    BlockedPeriod {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        bigint space_id FK
+        timestamptz start_time
+        timestamptz end_time
+        varchar_255 reason
+        varchar_255 reason_ru
+        varchar_255 reason_kk
+    }
+    Booking {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        bigint user_id FK
+        bigint space_id FK
+        varchar_255 purpose
+        varchar_255 purpose_ru
+        varchar_255 purpose_kk
+        timestamptz start_time
+        timestamptz end_time
+        varchar_20 status
+        text rejection_reason
+        text rejection_reason_ru
+        text rejection_reason_kk
+        bigint reviewed_by_id FK "null"
+        timestamptz reviewed_at  "null"
+    }
+    Notification {
+        bigint id PK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at  "null"
+        bigint recipient_id FK
+        bigint booking_id FK
+        text message
+        text message_ru
+        text message_kk
+        boolean is_read
+        varchar_120 event_key UK "null"
+        varchar_16 delivery_state
+        smallint attempt_count
+        timestamptz next_attempt_at  "null"
+        timestamptz claimed_until  "null"
+        timestamptz sent_at  "null"
+    }
+    Building ||--o{ Space : "building PROTECT"
+    SpaceType ||--o{ Space : "space_type PROTECT"
+    Space ||--o{ SpaceEquipment : "space CASCADE"
+    Equipment ||--o{ SpaceEquipment : "equipment PROTECT"
+    Space ||--o{ OpeningHours : "space PROTECT"
+    Space ||--o{ BlockedPeriod : "space PROTECT"
+    CustomUser ||--o{ Booking : "user PROTECT"
+    Space ||--o{ Booking : "space PROTECT"
+    CustomUser |o--o{ Booking : "reviewed_by SET_NULL"
+    CustomUser ||--o{ Notification : "recipient PROTECT"
+    Booking ||--o{ Notification : "booking PROTECT"
+%% 10 models, 106 columns, 11 foreign keys

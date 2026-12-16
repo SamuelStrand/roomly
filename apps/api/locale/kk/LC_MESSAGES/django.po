@@ -30,3 +30,7 @@ msgstr "Сұраулар тым көп."
 
 msgid "Service temporarily unavailable."
 msgstr "Қызмет уақытша қолжетімсіз."
+
+#: apps/api/exceptions.py
+msgid "Resource not found."
+msgstr "Ресурс табылмады."

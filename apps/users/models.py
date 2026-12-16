@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
@@ -11,7 +11,9 @@ from django.db.models import (
     CharField,
     EmailField,
     TextChoices,
+    UniqueConstraint,
 )
+from django.db.models.functions import Lower, Trim
 from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
@@ -20,6 +22,19 @@ from apps.abstracts.models import AbstractBaseModel
 class CustomUserManager(BaseUserManager):
     """Create accounts using Django's email and password conventions."""
 
+    @classmethod
+    def normalize_email(cls, email: str | None) -> str:
+        """Use a single representation for the entire address."""
+        return (email or "").strip().lower()
+
+    def get_by_natural_key(self, username: str) -> CustomUser:
+        """Normalize the email used by Django's authentication backend."""
+        return super().get_by_natural_key(self.normalize_email(username))
+
+    async def aget_by_natural_key(self, username: str) -> CustomUser:
+        """Apply the same lookup rules to asynchronous authentication."""
+        return await super().aget_by_natural_key(self.normalize_email(username))
+
     def __obtain_user_instance(
         self,
         email: str,
@@ -27,7 +42,8 @@ class CustomUserManager(BaseUserManager):
         **kwargs: Any,
     ) -> CustomUser:
         """Validate required values and build an unsaved user."""
-        if not email or not email.strip():
+        email = self.normalize_email(email)
+        if not email:
             raise ValidationError(
                 _("The email must not be empty."),
                 code="email_empty",
@@ -40,7 +56,7 @@ class CustomUserManager(BaseUserManager):
             )
 
         return self.model(
-            email=self.normalize_email(email.strip()),
+            email=email,
             full_name=full_name.strip(),
             **kwargs,
         )
@@ -149,13 +165,19 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, AbstractBaseModel):
     objects = CustomUserManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["full_name"]
+    REQUIRED_FIELDS: ClassVar[list[str]] = ["full_name"]
 
     class Meta:
-        """Use readable labels for the user model."""
+        """Keep the normalized email unique even on direct database writes."""
 
         verbose_name = _("User")
         verbose_name_plural = _("Users")
+        constraints: ClassVar[list[UniqueConstraint]] = [
+            UniqueConstraint(
+                Lower(Trim("email")),
+                name="users_unique_normalized_email",
+            ),
+        ]
 
     def get_full_name(self) -> str:
         """Return the account holder's full name."""

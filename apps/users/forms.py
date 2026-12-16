@@ -1,12 +1,14 @@
-from typing import Any
+from typing import Any, ClassVar
 
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
+from django.core.exceptions import ValidationError
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from unfold.forms import UnfoldReadOnlyPasswordHashWidget
 from unfold.widgets import UnfoldAdminPasswordWidget
 
 from apps.users.models import CustomUser
+from apps.users.services import would_remove_last_admin
 
 
 class CustomUserCreationForm(BaseUserCreationForm):
@@ -29,7 +31,7 @@ class CustomUserCreationForm(BaseUserCreationForm):
             "groups",
             "user_permissions",
         )
-        field_classes = {}
+        field_classes: ClassVar[dict[str, type]] = {}
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Style required password inputs without changing validation."""
@@ -40,7 +42,7 @@ class CustomUserCreationForm(BaseUserCreationForm):
             )
 
     def clean_email(self) -> str:
-        """Normalize the domain before checking the unique email address."""
+        """Normalize the address before checking email uniqueness."""
         return CustomUser.objects.normalize_email(self.cleaned_data["email"])
 
 
@@ -65,7 +67,7 @@ class CustomUserChangeForm(UserChangeForm):
             "groups",
             "user_permissions",
         )
-        field_classes = {}
+        field_classes: ClassVar[dict[str, type]] = {}
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Style the password hash when the Admin exposes that field."""
@@ -87,3 +89,23 @@ class CustomUserChangeForm(UserChangeForm):
     def clean_email(self) -> str:
         """Apply the manager's email convention to profile edits too."""
         return CustomUser.objects.normalize_email(self.cleaned_data["email"])
+
+    def clean(self) -> dict[str, Any]:
+        """Reject edits that would leave the site without an administrator."""
+        cleaned = super().clean()
+        account = self.instance
+        flags = ("is_active", "is_staff", "is_superuser")
+        if account.pk is None or not any(flag in self.changed_data for flag in flags):
+            return cleaned
+
+        if would_remove_last_admin(
+            account.pk,
+            is_active=cleaned.get("is_active", account.is_active),
+            is_staff=cleaned.get("is_staff", account.is_staff),
+            is_superuser=cleaned.get("is_superuser", account.is_superuser),
+        ):
+            raise ValidationError(
+                _("Keep at least one active staff superuser."),
+                code="last_active_superuser",
+            )
+        return cleaned

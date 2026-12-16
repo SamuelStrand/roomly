@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.core.validators import MinValueValidator
 from django.db.models import (
     CASCADE,
@@ -15,6 +17,7 @@ from django.db.models import (
 from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
+from apps.abstracts.translations import get_translated_value
 
 NAME_MAX_LENGTH = 100
 NUMBER_MAX_LENGTH = 20
@@ -28,13 +31,13 @@ class Building(AbstractBaseModel):
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
-    name_ru=CharField(
+    name_ru = CharField(
         verbose_name=_("Name (Russian)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
         default="",
     )
-    name_kk=CharField(
+    name_kk = CharField(
         verbose_name=_("Name (Kazakh)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
@@ -47,7 +50,7 @@ class Building(AbstractBaseModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
-        return self.name
+        return get_translated_value(self, "name")
 
 
 class SpaceType(AbstractBaseModel):
@@ -58,13 +61,13 @@ class SpaceType(AbstractBaseModel):
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
-    name_ru=CharField(
+    name_ru = CharField(
         verbose_name=_("Name (Russian)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
         default="",
     )
-    name_kk=CharField(
+    name_kk = CharField(
         verbose_name=_("Name (Kazakh)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
@@ -77,7 +80,7 @@ class SpaceType(AbstractBaseModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
-        return self.name
+        return get_translated_value(self, "name")
 
 
 class Equipment(AbstractBaseModel):
@@ -88,13 +91,13 @@ class Equipment(AbstractBaseModel):
         max_length=NAME_MAX_LENGTH,
         unique=True,
     )
-    name_ru=CharField(
+    name_ru = CharField(
         verbose_name=_("Name (Russian)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
         default="",
     )
-    name_kk=CharField(
+    name_kk = CharField(
         verbose_name=_("Name (Kazakh)"),
         max_length=NAME_MAX_LENGTH,
         blank=True,
@@ -107,7 +110,7 @@ class Equipment(AbstractBaseModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
-        return self.name
+        return get_translated_value(self, "name")
 
 
 class Space(AbstractBaseModel):
@@ -129,18 +132,18 @@ class Space(AbstractBaseModel):
         verbose_name=_("Name"),
         max_length=NAME_MAX_LENGTH,
     )
-    name_ru=CharField(
-            verbose_name=_("Name (Russian)"),
-            max_length=NAME_MAX_LENGTH,
-            blank=True,
-            default="",
-        )
-    name_kk=CharField(
-            verbose_name=_("Name (Kazakh)"),
-            max_length=NAME_MAX_LENGTH,
-            blank=True,
-            default="",
-        )
+    name_ru = CharField(
+        verbose_name=_("Name (Russian)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
+    name_kk = CharField(
+        verbose_name=_("Name (Kazakh)"),
+        max_length=NAME_MAX_LENGTH,
+        blank=True,
+        default="",
+    )
     number = CharField(
         verbose_name=_("Number"),
         max_length=NUMBER_MAX_LENGTH,
@@ -168,7 +171,7 @@ class Space(AbstractBaseModel):
         verbose_name = _("Space")
         verbose_name_plural = _("Spaces")
         ordering = ("number",)
-        constraints = [
+        constraints: ClassVar[list[CheckConstraint | UniqueConstraint]] = [
             CheckConstraint(
                 condition=Q(capacity__gt=0),
                 name="space_capacity_positive",
@@ -206,7 +209,7 @@ class SpaceEquipment(AbstractBaseModel):
     class Meta:
         verbose_name = _("Space equipment")
         verbose_name_plural = _("Space equipment")
-        constraints = [
+        constraints: ClassVar[list[CheckConstraint | UniqueConstraint]] = [
             UniqueConstraint(
                 fields=("space", "equipment"),
                 name="space_equipment_unique_pair",

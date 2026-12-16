@@ -4,6 +4,7 @@ from django.contrib.admin import register
 from django.forms import ModelForm
 from django.http import HttpRequest
 from django.utils import timezone as django_timezone
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
 from apps.bookings.forms import BookingAdminForm
@@ -59,18 +60,29 @@ class BookingAdmin(ModelAdmin):
             booking.saved_status = booking.status
         return booking
 
+    def get_form(
+        self,
+        request: HttpRequest,
+        obj: Booking | None = None,
+        change: bool = False,
+        **kwargs: Any,
+    ) -> type[ModelForm]:
+        form = super().get_form(request, obj, change=change, **kwargs)
+        form.user = request.user
+        return form
+
     def get_fieldsets(
         self,
         request: HttpRequest,
         obj: Booking | None = None,
     ) -> list[tuple[str | None, dict[str, Any]]]:
         fieldsets: list[tuple[str | None, dict[str, Any]]] = [
-            ("Request", {"fields": self.REQUEST_FIELDS}),
+            (_("Request"), {"fields": self.REQUEST_FIELDS}),
         ]
         if obj is not None:
             fieldsets += [
-                ("Moderation", {"fields": self.MODERATION_FIELDS}),
-                ("Timestamps", {"fields": ("created_at", "updated_at")}),
+                (_("Moderation"), {"fields": self.MODERATION_FIELDS}),
+                (_("Timestamps"), {"fields": ("created_at", "updated_at")}),
             ]
         return fieldsets
 

@@ -1,18 +1,27 @@
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from django.conf import settings
+from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
+from django.db.models.functions import Lower, Trim
+from django.http import HttpRequest
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
-from rest_framework.exceptions import ErrorDetail
+from rest_framework.exceptions import AuthenticationFailed, ErrorDetail
 from rest_framework.settings import api_settings
+from rest_framework.validators import UniqueValidator
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.api.exceptions import django_validation_detail
 from apps.users.models import CustomUser
+
+DUPLICATE_EMAIL = _("A user with this email already exists.")
 
 
 class LoginSerializer(serializers.Serializer):
@@ -29,6 +38,34 @@ class LoginSerializer(serializers.Serializer):
 
     def validate_email(self, email: str) -> str:
         return CustomUser.objects.normalize_email(email)
+
+    def authenticate_user(self, request: HttpRequest) -> CustomUser:
+        """Use the same credential check for sessions and token issuance."""
+        self.is_valid(raise_exception=True)
+        user = authenticate(request, **self.validated_data)
+        if user is None or not user.is_active:
+            raise serializers.ValidationError(
+                {"detail": _("Invalid email or password.")},
+                code="invalid_credentials",
+            )
+        return user
+
+
+class AccessRefreshSerializer(serializers.Serializer):
+    """Validate a refresh token and recheck the account before issuing access."""
+
+    refresh = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_refresh(self, value: str) -> RefreshToken:
+        try:
+            token = RefreshToken(value)
+            JWTAuthentication().get_user(token)
+        except (TokenError, AuthenticationFailed) as error:
+            raise AuthenticationFailed(
+                _("Invalid or expired refresh token."),
+                code="invalid_refresh",
+            ) from error
+        return token
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -65,8 +102,29 @@ class UserLookupSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class UserFilterSerializer(serializers.Serializer):
+    """Validate the optional directory filters."""
+
+    name = serializers.CharField(
+        required=False,
+        max_length=CustomUser.FULL_NAME_MAX_LENGTH,
+    )
+    role = serializers.ChoiceField(choices=CustomUser.Role.choices, required=False)
+    is_active = serializers.BooleanField(required=False)
+
+
 class UserInputSerializer(serializers.ModelSerializer):
     """Accept only the fields declared for the current operation."""
+
+    def get_fields(self) -> dict[str, serializers.Field]:
+        """Keep regular and concurrent email conflicts consistent."""
+        fields = super().get_fields()
+        email = fields.get("email")
+        if email is not None:
+            for validator in email.validators:
+                if isinstance(validator, UniqueValidator):
+                    validator.message = DUPLICATE_EMAIL
+        return fields
 
     def to_internal_value(self, data: Any) -> dict[str, Any]:
         """Reject extra fields and normalize email before uniqueness checks."""
@@ -87,7 +145,7 @@ class UserInputSerializer(serializers.ModelSerializer):
             email = data.get("email")
             if isinstance(email, str):
                 data = dict(data.items())
-                data["email"] = CustomUser.objects.normalize_email(email.strip())
+                data["email"] = CustomUser.objects.normalize_email(email)
         return super().to_internal_value(data)
 
 
@@ -200,7 +258,9 @@ class PreferredLanguageSerializer(UserInputSerializer):
     class Meta:
         model = CustomUser
         fields = ("preferred_language",)
-        extra_kwargs = {"preferred_language": {"required": True}}
+        extra_kwargs: ClassVar[dict[str, dict[str, bool]]] = {
+            "preferred_language": {"required": True}
+        }
 
 
 def save_user(serializer: UserInputSerializer) -> CustomUser:
@@ -211,12 +271,19 @@ def save_user(serializer: UserInputSerializer) -> CustomUser:
     except IntegrityError as error:
         email = serializer.validated_data.get("email")
         pk = getattr(serializer.instance, "pk", None)
-        if email and CustomUser.objects.filter(email=email).exclude(pk=pk).exists():
+        matching_users = (
+            CustomUser.objects.alias(
+                normalized_email=Lower(Trim("email")),
+            )
+            .filter(normalized_email=email)
+            .exclude(pk=pk)
+        )
+        if email and matching_users.exists():
             raise serializers.ValidationError(
                 {
                     "email": [
                         ErrorDetail(
-                            _("A user with this email already exists."),
+                            DUPLICATE_EMAIL,
                             code="unique",
                         ),
                     ],
@@ -259,7 +326,8 @@ class ChangePasswordSerializer(serializers.Serializer):
                     "new_password": [
                         ErrorDetail(
                             _(
-                                "The new password must differ from the current password."
+                                "The new password must differ "
+                                "from the current password."
                             ),
                             code="password_unchanged",
                         ),

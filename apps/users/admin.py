@@ -1,13 +1,14 @@
 from typing import Any
 
 from django.contrib import admin, messages
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import QuerySet
 from django.forms import ModelForm
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
@@ -18,6 +19,7 @@ from unfold.forms import AdminPasswordChangeForm
 from apps.users.forms import CustomUserChangeForm, CustomUserCreationForm
 from apps.users.language import invalidate_preferred_language_on_commit
 from apps.users.models import CustomUser
+from apps.users.services import lock_usable_admin_ids
 
 Fieldsets = tuple[tuple[str | Promise, dict[str, Any]], ...]
 
@@ -200,6 +202,29 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         if "preferred_language" in form.changed_data:
             invalidate_preferred_language_on_commit(obj)
 
+    def changeform_view(
+        self,
+        request: HttpRequest,
+        object_id: str | None = None,
+        form_url: str = "",
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Load the account only after locking against concurrent archiving."""
+        if (
+            request.method == "POST"
+            and object_id is not None
+            and self.has_change_permission(request)
+        ):
+            with transaction.atomic():
+                lock_usable_admin_ids()
+                return super().changeform_view(
+                    request,
+                    object_id,
+                    form_url,
+                    extra_context,
+                )
+        return super().changeform_view(request, object_id, form_url, extra_context)
+
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Require a superuser even if add permission was granted directly."""
         return request.user.is_superuser and super().has_add_permission(
@@ -261,12 +286,18 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         if not self.has_change_permission(request):
             raise PermissionDenied
 
-        marked_count = 0
         with transaction.atomic(using=queryset.db):
-            for user in queryset.filter(deleted_at__isnull=True):
+            users = list(queryset.filter(deleted_at__isnull=True))
+            for user in users:
                 user.delete(using=queryset.db)
-                self.log_change(request, user, _("Marked as deleted."))
-                marked_count += 1
+            LogEntry.objects.log_actions(
+                user_id=request.user.pk,
+                queryset=users,
+                action_flag=CHANGE,
+                change_message=_("Marked as deleted."),
+            )
+
+        marked_count = len(users)
 
         message = ngettext(
             "%(count)d user was marked as deleted. Activity is unchanged.",
