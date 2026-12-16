@@ -1379,6 +1379,62 @@ class SeedShowcaseTests(APITestCase):
         self.assertIn("bookings.change_booking", permissions)
         self.assertFalse([name for name in permissions if ".delete_" in name])
 
+    def test_busy_demo_day_is_skipped(self) -> None:
+        """A rehearsal booking on the demo slot moves the demo to the next free day."""
+        from apps.bookings.models import Booking
+        from apps.notifications.models import Notification
+        from apps.schedules.models import BlockedPeriod
+        from apps.spaces.management.commands.seed_showcase import next_demo_day
+
+        self.run_seed()
+        room = Space.objects.get(building__name="KBTU Main Building", number="461")
+        Notification.objects.all().delete()
+        Booking.objects.all().delete()
+        BlockedPeriod.objects.all().delete()
+        busy_day = next_demo_day(room)
+        Booking.objects.create(
+            user=CustomUser.objects.get(email="student@roomly.example"),
+            space=room,
+            purpose="Rehearsal",
+            start_time=timezone.make_aware(datetime.combine(busy_day, time(10))),
+            end_time=timezone.make_aware(datetime.combine(busy_day, time(11))),
+        )
+
+        self.run_seed()
+
+        demo = Booking.objects.get(purpose="Group study (demo)")
+        self.assertGreater(timezone.localtime(demo.start_time).date(), busy_day)
+
+    def test_rerun_moves_past_demo_forward(self) -> None:
+        """Demo rows left in the past move to new dates; nothing is added."""
+        from apps.bookings.models import Booking
+        from apps.schedules.models import BlockedPeriod
+
+        counts = self.run_seed()
+        week_ago = timezone.now() - timedelta(days=7)
+        Booking.objects.update(
+            start_time=week_ago, end_time=week_ago + timedelta(hours=1)
+        )
+        BlockedPeriod.objects.update(
+            start_time=week_ago, end_time=week_ago + timedelta(hours=1)
+        )
+
+        self.assertEqual(self.run_seed(), counts)
+
+        today = timezone.localdate()
+        block = BlockedPeriod.objects.get(reason="Maintenance")
+        pending = Booking.objects.get(purpose="Group study (demo)")
+        completed = Booking.objects.get(purpose="Seminar (demo)")
+        self.assertGreater(timezone.localtime(block.start_time).date(), today)
+        self.assertEqual(
+            timezone.localtime(pending.start_time).date(),
+            timezone.localtime(block.start_time).date(),
+        )
+        self.assertEqual(
+            timezone.localtime(completed.start_time).date(),
+            today - timedelta(days=1),
+        )
+
     @override_settings(DEBUG=False)
     def test_refused_outside_local(self) -> None:
         """Production settings refuse the command."""
