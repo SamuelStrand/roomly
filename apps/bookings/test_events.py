@@ -4,10 +4,12 @@ from collections.abc import Callable
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
+from django.db import transaction
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from apps.bookings.services import create_booking
+from apps.bookings.models import Booking
+from apps.bookings.services import change_status, create_booking
 from apps.bookings.tasks import create_booking_decision_notice
 from apps.bookings.test_actions import REASON
 from apps.bookings.test_notices import NoticeFixture
@@ -131,8 +133,22 @@ class QueuedBeforeThisReleaseTest(EventFixture, APITestCase):
 
 class AdminLanguageTest(EventFixture, APITestCase):
     COLUMNS = {
-        "ru": ("Заявитель", "Комната", "Время начала", "Время окончания", "Статус", "Рассмотрел"),
-        "kk": ("Өтінім беруші", "Бөлме", "Басталу уақыты", "Аяқталу уақыты", "Күйі", "Қараған"),
+        "ru": (
+            "Заявитель",
+            "Комната",
+            "Время начала",
+            "Время окончания",
+            "Статус",
+            "Рассмотрел",
+        ),
+        "kk": (
+            "Өтінім беруші",
+            "Бөлме",
+            "Басталу уақыты",
+            "Аяқталу уақыты",
+            "Күйі",
+            "Қараған",
+        ),
     }
     FORM = {
         "ru": ("Заявка", "Модерация", "Даты записи", "Цель (русский)",
@@ -192,3 +208,84 @@ class AdminLanguageTest(EventFixture, APITestCase):
             with self.subTest(language=language):
                 self.assertIn(expected, message)
                 self.assertNotIn("Booking", message)
+
+
+class DelayedWorkerTest(EventFixture, APITestCase):
+    """The room is renamed between the commit and the worker."""
+
+    ROOMS = {"en": "461 Lab", "ru": "461 Лаборатория", "kk": "461 Зертхана"}
+    DECISIONS = {
+        "approved": {"en": "approved", "ru": "одобрено", "kk": "мақұлданды"},
+        "rejected": {"en": "rejected", "ru": "отклонено", "kk": "қабылданбады"},
+    }
+
+    def inbox(self, language: str) -> list[str]:
+        self.owner.preferred_language = language
+        self.owner.save()
+        self.client.force_login(self.owner)
+        response = self.client.get("/api/v1/notifications/")
+        return [row["message"] for row in response.json()["results"]]
+
+    def decide(self, action: str, status: str, data: dict) -> None:
+        booking = self.stored(10)
+        args = self.event(lambda: self.act(booking, action, data=data))
+        self.assertEqual(args[:2], (booking.pk, f"booking-{status}:{booking.pk}"))
+        self.assertEqual(args[2]["status"], status)
+        self.assertEqual(self.response.json()["status"], status)
+        self.rename("512", "Physics", "Физика", "Физика кабинеті")
+
+        create_booking_decision_notice(*args)
+
+        for language, room in self.ROOMS.items():
+            with self.subTest(language=language):
+                (message,) = self.inbox(language)
+                self.assertIn(room, message)
+                self.assertIn(self.DECISIONS[status][language], message.lower())
+                self.assertNotIn("512", message)
+                if data:
+                    self.assertIn(REASON[language], message)
+
+    def test_approval(self) -> None:
+        self.decide("approve", "approved", {})
+
+    def test_rejection(self) -> None:
+        self.decide("reject", "rejected", {"rejection_reason_translations": REASON})
+
+
+class ReplayAndFailureTest(EventFixture, APITestCase):
+    def test_replay_adds_nothing(self) -> None:
+        booking = self.stored(10)
+        args = self.event(lambda: self.act(booking, "approve"))
+        create_booking_decision_notice(*args)
+        first = Notification.objects.values().get()
+
+        self.rename("512", "Physics", "Физика", "Физика кабинеті")
+        create_booking_decision_notice(*args)
+
+        self.assertEqual(Notification.objects.values().get(), first)
+
+    def test_rolled_back_decision(self) -> None:
+        booking = self.stored(10)
+
+        def write() -> None:
+            with transaction.atomic():
+                change_status(booking, Booking.Status.APPROVED, self.manager)
+                transaction.set_rollback(True)
+
+        self.assertEqual(self.queued(write), [])
+        self.assertFalse(Notification.objects.exists())
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, Booking.Status.PENDING)
+
+    def test_failed_admin_rejection(self) -> None:
+        booking = self.stored(10)
+
+        queued = self.queued(
+            lambda: self.admin_change(booking, 10, status="rejected")
+        )
+
+        self.assertEqual(queued, [])
+        self.assertIn("rejection_reason_required", self.form_codes(self.response))
+        self.assertFalse(Notification.objects.exists())
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, Booking.Status.PENDING)

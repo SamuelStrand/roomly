@@ -155,7 +155,9 @@ class MoveRuleTest(ClockFixture, APITestCase):
         self.clock(11, 1)
 
         response = self.send(
-            data={"purpose_translations": {"en": "Exam", "ru": "Экзамен", "kk": "Емтихан"}}
+            data={
+                "purpose_translations": {"en": "Exam", "ru": "Экзамен", "kk": "Емтихан"}
+            }
         )
 
         self.assertEqual(response.status_code, 200, response.content)

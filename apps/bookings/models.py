@@ -37,7 +37,6 @@ class Booking(AbstractBaseModel):
         CANCELLED = "cancelled", _("Cancelled")
         COMPLETED = "completed", _("Completed")
 
-
     TRANSITION_MESSAGE = _('Status cannot change from "%(old)s" to "%(new)s".')
 
     ACTIVE_STATUSES = (Status.PENDING, Status.APPROVED)

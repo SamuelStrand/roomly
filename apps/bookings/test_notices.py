@@ -77,11 +77,12 @@ class NoticeTriggerTest(NoticeFixture, APITestCase):
         pending = self.stored(10)
         ended = self.stored(10, Booking.Status.APPROVED, past=True)
 
-        edit = lambda: self.client.patch(
-            detail_url(pending),
-            {"end_time": self.at(12).isoformat()},
-            format="json",
-        )
+        def edit() -> object:
+            return self.client.patch(
+                detail_url(pending),
+                {"end_time": self.at(12).isoformat()},
+                format="json",
+            )
 
         self.assertEqual(self.queued(edit), [])
         self.assertEqual(self.response.status_code, 200)
