@@ -64,6 +64,10 @@ msgstr "Пользователь с такой почтой уже сущест�
 msgid "The last active superuser cannot be archived."
 msgstr "Последнего активного суперпользователя нельзя архивировать."
 
+#: apps/users/forms.py
+msgid "Keep at least one active staff superuser."
+msgstr "Должен остаться хотя бы один активный суперпользователь с доступом в админку."
+
 #: apps/users/serializers.py
 msgid "The current password is incorrect."
 msgstr "Текущий пароль неверен."

@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import QuerySet
 from django.forms import ModelForm
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
@@ -18,6 +18,7 @@ from unfold.forms import AdminPasswordChangeForm
 from apps.users.forms import CustomUserChangeForm, CustomUserCreationForm
 from apps.users.language import invalidate_preferred_language_on_commit
 from apps.users.models import CustomUser
+from apps.users.services import lock_usable_admin_ids
 
 Fieldsets = tuple[tuple[str | Promise, dict[str, Any]], ...]
 
@@ -199,6 +200,26 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         super().save_model(request, obj, form, change)
         if "preferred_language" in form.changed_data:
             invalidate_preferred_language_on_commit(obj)
+
+    def changeform_view(
+        self,
+        request: HttpRequest,
+        object_id: str | None = None,
+        form_url: str = "",
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Load the account only after locking against concurrent archiving."""
+        if (
+            request.method == "POST"
+            and object_id is not None
+            and self.has_change_permission(request)
+        ):
+            with transaction.atomic():
+                lock_usable_admin_ids()
+                return super().changeform_view(
+                    request, object_id, form_url, extra_context,
+                )
+        return super().changeform_view(request, object_id, form_url, extra_context)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Require a superuser even if add permission was granted directly."""
