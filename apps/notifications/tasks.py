@@ -1,12 +1,19 @@
 import logging
-from datetime import timedelta
-from smtplib import SMTPException, SMTPRecipientsRefused, SMTPResponseException
+from contextlib import suppress
+from datetime import datetime, timedelta
+from smtplib import (
+    SMTPException,
+    SMTPRecipientsRefused,
+    SMTPResponseException,
+    SMTPServerDisconnected,
+)
 
-from celery import shared_task
+from celery import Task, shared_task
 from django.conf import settings
 from django.core.mail import get_connection, send_mail
+from django.core.mail.backends.base import BaseEmailBackend
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -29,7 +36,7 @@ RETRY_BATCH_SIZE = 100
 DIGEST_SIZE = 20
 
 
-def due_deliveries(now):
+def due_deliveries(now: datetime) -> QuerySet[Notification]:
     """Select due work, including expired claims that need terminal cleanup."""
     state = Notification.DeliveryState
     due = Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=now)
@@ -42,7 +49,12 @@ def due_deliveries(now):
 
 
 def send_notice_email(
-    adress: str, subject: str, introduction: str, content: str
+    address: str,
+    subject: str,
+    introduction: str,
+    content: str,
+    *,
+    connection: BaseEmailBackend | None = None,
 ) -> None:
     """Render plaintext body and send one message."""
     body = render_to_string(
@@ -54,18 +66,26 @@ def send_notice_email(
         subject,
         body,
         None,
-        [adress],
-        connection=get_connection(timeout=EMAIL_TIMEOUT_SECONDS),
+        [address],
+        connection=connection or get_connection(timeout=EMAIL_TIMEOUT_SECONDS),
     )
 
     if sent != 1:
         raise OSError("Email backend did not accept the message.")
 
 
-def is_transient_email_error(exc: Exception) -> bool:
+def is_transient_email_error(
+    exc: Exception,
+    *,
+    before_send: bool,
+) -> bool:
     """Retry temporary SMTP replies and network failures."""
+    if isinstance(exc, SMTPServerDisconnected):
+        return before_send
+
     if isinstance(exc, SMTPResponseException):
         return 400 <= exc.smtp_code < 500
+
     if isinstance(exc, SMTPRecipientsRefused):
         return any(400 <= code < 500 for code, _reply in exc.recipients.values())
 
@@ -135,19 +155,30 @@ def deliver_notification_email(notification_id: int) -> str:
         )
         return "skipped"
 
+    connection: BaseEmailBackend | None = None
+    before_send = True
+
     try:
+        connection = get_connection(timeout=EMAIL_TIMEOUT_SECONDS)
+        connection.open()
+        before_send = False
+
         with translation.override(get_preferred_language(notice.recipient)):
             send_notice_email(
                 notice.recipient.email,
                 _("Roomly booking notice"),
                 _("You have a new booking notification."),
                 get_translated_value(notice, "message"),
+                connection=connection,
             )
+
     except (SMTPException, OSError) as exc:
         now = timezone.now()
         next_attempt_at = None
 
-        if notice.attempt_count < MAX_ATTEMPTS and is_transient_email_error(exc):
+        if notice.attempt_count < MAX_ATTEMPTS and is_transient_email_error(
+            exc, before_send=before_send
+        ):
             next_attempt_at = now + RETRY_DELAY
 
         claim.update(
@@ -165,6 +196,11 @@ def deliver_notification_email(notification_id: int) -> str:
         )
 
         return "retryable" if next_attempt_at else "failed"
+
+    finally:
+        if connection is not None:
+            with suppress(OSError):
+                connection.close()
 
     now = timezone.now()
 
@@ -201,7 +237,7 @@ def retry_pending_deliveries() -> dict[str, int]:
             deliver_notification_email.delay(notification_id)
         except OperationalError as exc:
             logger.warning(
-                "event=notification_retry_publish_failed notification_id=%s error_tye=%s",
+                "event=notification_retry_publish_failed notification_id=%s error_type=%s",
                 notification_id,
                 type(exc).__name__,
             )
@@ -220,7 +256,7 @@ def retry_pending_deliveries() -> dict[str, int]:
 
 
 @shared_task(bind=True)
-def send_unread_digest(self, user_id: int) -> str:
+def send_unread_digest(self: Task, user_id: int) -> str:
     """Send current unread notifications to user."""
     if not settings.ROOMLY_EMAIL_ENABLED:
         return "disabled"
