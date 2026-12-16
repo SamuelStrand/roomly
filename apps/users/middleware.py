@@ -43,10 +43,3 @@ class PreferredLanguageMiddleware:
                 ("Accept-Language", "Cookie", "Authorization"),
             )
             return response
-
-        with translation.override(language):
-            request.LANGUAGE_CODE = language
-            response = self.get_response(request)
-            response.headers["Content-Language"] = language
-            patch_vary_headers(response, ("Accept-Language", "Cookie"))
-        return response
