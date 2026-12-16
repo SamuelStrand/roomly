@@ -1,7 +1,7 @@
 from typing import Any
 
 from django.contrib import admin
-from django.contrib.admin.widgets import AutocompleteSelect
+from django.contrib.admin.widgets import AutocompleteSelect, RelatedFieldWidgetWrapper
 from django.db.models import ForeignKey, QuerySet
 from django.forms import Field, ModelForm
 from django.forms.models import BaseInlineFormSet
@@ -94,8 +94,11 @@ class SpaceEquipmentFormSet(BaseInlineFormSet):
     def add_fields(self, form: ModelForm, index: int | None) -> None:
         super().add_fields(form, index)
         if form.instance.pk and "equipment" in form.fields:
-            widget = form.fields["equipment"].widget.widget
-            widget.selected_equipment = form.instance.equipment
+            widget = form.fields["equipment"].widget
+            if isinstance(widget, RelatedFieldWidgetWrapper):
+                widget = widget.widget
+            if isinstance(widget, EquipmentAutocomplete):
+                widget.selected_equipment = form.instance.equipment
 
     def delete_existing(
         self,
