@@ -41,15 +41,20 @@ def queue_notice(booking: Booking, event: str) -> None:
 
     event: submitted, approved, rejected or cancelled. The snapshot freezes
     what happened, so a late job does not describe a newer state.
+
+    Call it in the transaction that holds the room lock. booking.space may
+    have been loaded before the lock, so the room is read again here.
     """
+    space = Space.objects.get(pk=booking.space_id)
     event_key = f"booking-{event}:{booking.pk}"
     snapshot = {
         "status": "pending" if event == "submitted" else event,
         # "room" stays a string for workers that still run the old code.
-        "room": str(booking.space),
+        "room": str(space),
+        "room_number": space.number,
         "room_names": {
-            language: f"{booking.space.number} "
-            + get_translated_value(booking.space, "name", language)
+            language: f"{space.number} "
+            + get_translated_value(space, "name", language)
             for language in get_language_codes()
         },
         "start": booking.start_time.isoformat(),

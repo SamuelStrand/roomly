@@ -89,3 +89,62 @@ msgstr "%(room)s бөлмесінің %(period)s уақытына (%(purpose)s) 
 #, python-format
 msgid "Your booking for %(room)s on %(period)s (%(purpose)s) has been cancelled."
 msgstr "%(room)s бөлмесінің %(period)s уақытына (%(purpose)s) броні тоқтатылды."
+
+msgid "Bookings"
+msgstr "Брондаулар"
+
+#, python-format
+msgid "Booking #%(pk)s (%(status)s)"
+msgstr "№%(pk)s брондау (%(status)s)"
+
+msgid "Applicant"
+msgstr "Өтінім беруші"
+
+msgid "Purpose"
+msgstr "Мақсаты"
+
+msgid "Purpose (Russian)"
+msgstr "Мақсаты (орысша)"
+
+msgid "Purpose (Kazakh)"
+msgstr "Мақсаты (қазақша)"
+
+msgid "Status"
+msgstr "Күйі"
+
+msgid "Rejection reason"
+msgstr "Бас тарту себебі"
+
+msgid "Rejection reason (Russian)"
+msgstr "Бас тарту себебі (орысша)"
+
+msgid "Rejection reason (Kazakh)"
+msgstr "Бас тарту себебі (қазақша)"
+
+msgid "Reviewed by"
+msgstr "Қараған"
+
+msgid "Reviewed at"
+msgstr "Қаралған уақыты"
+
+msgid "Request"
+msgstr "Өтінім"
+
+msgid "Moderation"
+msgstr "Модерация"
+
+msgid "Timestamps"
+msgstr "Жазба күндері"
+
+# Django's own kk catalog has no translation for the Admin save message.
+#, python-brace-format
+msgid "The {name} “{obj}” was changed successfully."
+msgstr "{name} «{obj}» сәтті өзгертілді."
+
+#, python-brace-format
+msgid "The {name} “{obj}” was changed successfully. You may edit it again below."
+msgstr "{name} «{obj}» сәтті өзгертілді. Оны төменде қайта өңдей аласыз."
+
+#, python-brace-format
+msgid "The {name} “{obj}” was changed successfully. You may add another {name} below."
+msgstr "{name} «{obj}» сәтті өзгертілді. Төменде тағы бір {name} қоса аласыз."

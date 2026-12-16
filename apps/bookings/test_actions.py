@@ -6,6 +6,7 @@ from apps.bookings.test_api import (
     BookingApiFixture,
     detail_url,
 )
+from apps.users.models import CustomUser
 
 AVAILABILITY_URL = f"{LIST_URL}availability/"
 REASON = {"en": "Busy", "ru": "Занято", "kk": "Бос емес"}
@@ -13,7 +14,13 @@ REASON = {"en": "Busy", "ru": "Занято", "kk": "Бос емес"}
 
 class ActionFixture(BookingApiFixture):
 
-    def act(self, booking: Booking, name: str, user=None, data=None) -> object:
+    def act(
+        self,
+        booking: Booking,
+        name: str,
+        user: CustomUser | None = None,
+        data: dict | None = None,
+    ) -> object:
         self.client.force_login(user or self.manager)
         return self.client.post(
             f"{detail_url(booking)}{name}/", data or {}, format="json"

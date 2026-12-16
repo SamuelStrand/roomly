@@ -89,3 +89,49 @@ msgstr "Ваше бронирование %(room)s, %(period)s (%(purpose)s), о
 #, python-format
 msgid "Your booking for %(room)s on %(period)s (%(purpose)s) has been cancelled."
 msgstr "Ваше бронирование %(room)s, %(period)s (%(purpose)s), отменено."
+
+msgid "Bookings"
+msgstr "Бронирования"
+
+#, python-format
+msgid "Booking #%(pk)s (%(status)s)"
+msgstr "Бронирование №%(pk)s (%(status)s)"
+
+msgid "Applicant"
+msgstr "Заявитель"
+
+msgid "Purpose"
+msgstr "Цель"
+
+msgid "Purpose (Russian)"
+msgstr "Цель (русский)"
+
+msgid "Purpose (Kazakh)"
+msgstr "Цель (казахский)"
+
+msgid "Status"
+msgstr "Статус"
+
+msgid "Rejection reason"
+msgstr "Причина отказа"
+
+msgid "Rejection reason (Russian)"
+msgstr "Причина отказа (русский)"
+
+msgid "Rejection reason (Kazakh)"
+msgstr "Причина отказа (казахский)"
+
+msgid "Reviewed by"
+msgstr "Рассмотрел"
+
+msgid "Reviewed at"
+msgstr "Дата рассмотрения"
+
+msgid "Request"
+msgstr "Заявка"
+
+msgid "Moderation"
+msgstr "Модерация"
+
+msgid "Timestamps"
+msgstr "Даты записи"
