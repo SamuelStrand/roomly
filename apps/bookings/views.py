@@ -2,6 +2,7 @@ from django.db.models import QuerySet
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 from rest_framework.viewsets import ModelViewSet
 
 from apps.api.rate_limit import rate_limit
@@ -9,7 +10,9 @@ from apps.bookings.models import Booking
 from apps.bookings.permissions import BookingPermission
 from apps.bookings.serializers import (
     AvailabilitySerializer,
-    BookingSerializer,
+    BookingFilter,
+    BookingReadSerializer,
+    BookingWriteSerializer,
     RejectSerializer,
 )
 from apps.bookings.services import (
@@ -25,7 +28,7 @@ from apps.bookings.services import (
 class BookingViewSet(ModelViewSet):
     """Own booking requests; staff with a booking permission see all."""
 
-    serializer_class = BookingSerializer
+    serializer_class = BookingReadSerializer
     permission_classes = (BookingPermission,)
     http_method_names = ("get", "post", "patch", "delete", "head", "options")
 
@@ -37,16 +40,29 @@ class BookingViewSet(ModelViewSet):
             return queryset
         return queryset.filter(user=self.request.user)
 
+    def get_serializer_class(self) -> type[BaseSerializer]:
+        if self.action in ("create", "partial_update"):
+            return BookingWriteSerializer
+        return super().get_serializer_class()
+
+    def filter_queryset(self, queryset: QuerySet[Booking]) -> QuerySet[Booking]:
+        if self.action != "list":
+            return queryset
+        # A plain dict: with a QueryDict DRF skips "?status=" instead of 400.
+        filters = BookingFilter(data=self.request.query_params.dict())
+        filters.is_valid(raise_exception=True)
+        return queryset.filter(**filters.validated_data)
+
     @rate_limit(scope="user_or_ip", limit=10, per="minute", bucket="booking-create")
     def create(self, request: Request, *args: object, **kwargs: object) -> Response:
         return super().create(request, *args, **kwargs)
 
-    def perform_create(self, serializer: BookingSerializer) -> None:
+    def perform_create(self, serializer: BookingWriteSerializer) -> None:
         serializer.instance = create_booking(
             self.request.user, serializer.validated_data
         )
 
-    def perform_update(self, serializer: BookingSerializer) -> None:
+    def perform_update(self, serializer: BookingWriteSerializer) -> None:
         update_booking(serializer.instance, serializer.validated_data)
 
     def perform_destroy(self, instance: Booking) -> None:
