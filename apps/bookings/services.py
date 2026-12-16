@@ -73,10 +73,26 @@ def queue_notice(booking: Booking, event: str) -> None:
     enqueue_on_commit(task, event_id=event_key, args=(booking.pk, event_key, snapshot))
 
 
+def lock_applicant(user_id: int) -> CustomUser:
+    """Read the current account and prevent updates until commit."""
+    applicant = (
+        CustomUser.objects.select_for_update(no_key=True).filter(pk=user_id).first()
+    )
+    if applicant is None:
+        raise ValidationError(
+            _("The applicant's account is not active."), code="inactive_user"
+        )
+    return applicant
+
+
 def create_booking(user: CustomUser, data: dict[str, Any]) -> Booking:
     booking = Booking(**data, user=user)
+
+    def load_applicant() -> None:
+        booking.user = lock_applicant(booking.user_id)
+
     with transaction.atomic():
-        save_with_locks(booking)
+        save_with_locks(booking, load_applicant)
         queue_notice(booking, "submitted")
     return booking
 
@@ -108,6 +124,7 @@ def check_can_move(booking: Booking, data: dict[str, Any], user: CustomUser) -> 
 def update_booking(booking: Booking, data: dict[str, Any], user: CustomUser) -> Booking:
     def change() -> None:
         check_can_move(booking, data, user)
+        booking.user = lock_applicant(booking.user_id)
         for name, value in data.items():
             setattr(booking, name, value)
 
@@ -181,6 +198,8 @@ def change_status(
             )
         if new_status == Booking.Status.CANCELLED:
             check_can_cancel(booking, user)
+        if new_status == Booking.Status.APPROVED:
+            booking.user = lock_applicant(booking.user_id)
         booking.status = new_status
         if new_status in (Booking.Status.APPROVED, Booking.Status.REJECTED):
             booking.reviewed_by = user

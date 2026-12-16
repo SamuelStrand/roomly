@@ -1,11 +1,12 @@
 from typing import Any
 
 from django import forms
-from django.contrib import admin
-from django.core.exceptions import PermissionDenied
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import ForeignKey, QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
@@ -191,25 +192,62 @@ class BlockedPeriodAdmin(ModelAdmin):
     def localized_reason(self, obj: BlockedPeriod) -> str:
         return get_translated_value(obj, "reason")
 
+    def delete_view(
+        self,
+        request: HttpRequest,
+        object_id: str,
+        extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
+        """Show the latest confirmation if the record changed during deletion."""
+        try:
+            return super().delete_view(request, object_id, extra_context)
+        except ValidationError as error:
+            if getattr(error, "code", None) != "stale":
+                raise
+            self.message_user(request, error.messages[0], level=messages.ERROR)
+            return redirect(request.get_full_path())
+
     @transaction.atomic
     def delete_model(self, request: HttpRequest, obj: BlockedPeriod) -> None:
         lock_for_write(obj)
         BlockedPeriod.objects.filter(pk=obj.pk).delete()
 
+    def response_action(
+        self, request: HttpRequest, queryset: QuerySet[BlockedPeriod]
+    ) -> HttpResponse | None:
+        """Keep the deletion log and deletion in the same transaction."""
+        try:
+            with transaction.atomic():
+                return super().response_action(request, queryset)
+        except ValidationError as error:
+            if getattr(error, "code", None) != "stale":
+                raise
+            self.message_user(request, error.messages[0], level=messages.ERROR)
+            return redirect(request.get_full_path())
+
     @transaction.atomic
     def delete_queryset(
         self, request: HttpRequest, queryset: QuerySet[BlockedPeriod]
     ) -> None:
-        pairs = dict(queryset.values_list("pk", "space_id"))
+        periods = {
+            period.pk: (period.space_id, period.updated_at) for period in queryset
+        }
         list(
-            Space.objects.filter(pk__in=pairs.values())
+            Space.objects.filter(pk__in={space_id for space_id, _ in periods.values()})
             .order_by("pk")
             .select_for_update()
         )
-        rows = BlockedPeriod.objects.filter(pk__in=pairs).order_by("pk")
-        current_pairs = dict(rows.select_for_update().values_list("pk", "space_id"))
-        if current_pairs != pairs:
-            raise PermissionDenied(_("The selection changed. Reload and try again."))
+        rows = BlockedPeriod.objects.filter(pk__in=periods).order_by("pk")
+        current = {
+            pk: (space_id, updated_at)
+            for pk, space_id, updated_at in rows.select_for_update().values_list(
+                "pk", "space_id", "updated_at"
+            )
+        }
+        if current != periods:
+            raise ValidationError(
+                _("The selection changed. Reload and try again."), code="stale"
+            )
         rows.delete()
 
     def get_queryset(

@@ -1,6 +1,7 @@
 from typing import Any
 
 from django.contrib.admin import register
+from django.db.models import QuerySet
 from django.forms import ModelForm
 from django.http import HttpRequest
 from django.utils import timezone as django_timezone
@@ -48,6 +49,19 @@ class BookingAdmin(ModelAdmin):
     list_select_related = ("user", "space", "reviewed_by")
     readonly_fields = ("reviewed_by", "reviewed_at", "created_at", "updated_at")
     actions = None
+
+    def get_search_results(
+        self, request: HttpRequest, queryset: QuerySet[Booking], search_term: str
+    ) -> tuple[QuerySet[Booking], bool]:
+        if (
+            request.resolver_match is not None
+            and request.resolver_match.url_name == "autocomplete"
+            and request.GET.get("app_label") == "notifications"
+            and request.GET.get("model_name") == "notification"
+            and request.GET.get("field_name") == "booking"
+        ):
+            queryset = queryset.filter(deleted_at__isnull=True)
+        return super().get_search_results(request, queryset, search_term)
 
     def get_object(
         self,
