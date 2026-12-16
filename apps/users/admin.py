@@ -59,7 +59,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         "is_staff",
         ("deleted_at", admin.EmptyFieldListFilter),
     )
-    search_fields = ("email", "full_name", "phone", "identity_number")
+    search_fields = ("email", "full_name__name_contains", "phone", "identity_number")
     ordering = ("email",)
     list_per_page = 50
     list_filter_sheet = True

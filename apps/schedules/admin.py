@@ -16,20 +16,16 @@ from apps.spaces.locking import SpaceLockForm, lock_for_write
 from apps.spaces.models import Space
 
 
-def room_label(room: Space) -> str:
-    return f"{room.number} {get_translated_value(room, 'name')}"
-
-
 @admin.display(description=_("Room"), ordering="space")
 def localized_room(obj: OpeningHours | BlockedPeriod) -> str:
-    return room_label(obj.space)
+    return str(obj.space)
 
 
 class RoomFilter(admin.RelatedFieldListFilter):
     def field_choices(
         self, field: ForeignKey, request: HttpRequest, model_admin: ModelAdmin
     ) -> list[tuple[int, str]]:
-        return [(room.pk, room_label(room)) for room in Space.objects.all()]
+        return [(room.pk, str(room)) for room in Space.objects.all()]
 
 
 class OpeningHoursInlineForm(forms.ModelForm):
@@ -56,6 +52,9 @@ class OpeningHoursInline(TabularInline):
     ordering = ("weekday",)
     fields = ("weekday", "opens_at", "closes_at")
 
+    def get_queryset(self, request: HttpRequest) -> QuerySet[OpeningHours]:
+        return super().get_queryset(request).select_related("space")
+
     def has_delete_permission(
         self,
         request: HttpRequest,
@@ -73,9 +72,9 @@ class OpeningHoursAdmin(ModelAdmin):
     list_display = (localized_room, "weekday", "opens_at", "closes_at")
     list_filter = (("space", RoomFilter), "weekday")
     search_fields = (
-        "space__name",
-        "space__name_ru",
-        "space__name_kk",
+        "space__name__name_contains",
+        "space__name_ru__name_contains",
+        "space__name_kk__name_contains",
     )
     autocomplete_fields = ("space",)
     ordering = ("space", "weekday")
@@ -163,7 +162,12 @@ class BlockedPeriodAdmin(ModelAdmin):
     form = BlockedPeriodForm
     list_display = (localized_room, "start_time", "end_time", "localized_reason")
     list_filter = (("space", RoomFilter),)
-    search_fields = ("space__name", "space__name_ru", "space__name_kk", "reason")
+    search_fields = (
+        "space__name__name_contains",
+        "space__name_ru__name_contains",
+        "space__name_kk__name_contains",
+        "reason",
+    )
     autocomplete_fields = ("space",)
     ordering = ("space", "start_time")
 

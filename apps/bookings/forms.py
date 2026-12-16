@@ -9,7 +9,6 @@ from apps.spaces.locking import SpaceLockForm
 
 
 class BookingAdminForm(SpaceLockForm):
-
     class Meta:
         model = Booking
         fields = "__all__"
@@ -24,9 +23,7 @@ class BookingAdminForm(SpaceLockForm):
                 *Booking.ALLOWED_TRANSITIONS.get(current, ()),
             )
             status_field.choices = [
-                choice
-                for choice in Booking.Status.choices
-                if choice[0] in reachable
+                choice for choice in Booking.Status.choices if choice[0] in reachable
             ]
 
     def clean(self) -> dict[str, Any]:
@@ -54,7 +51,5 @@ class BookingAdminForm(SpaceLockForm):
         try:
             check_can_move(stored, cleaned_data, self.user)
         except PermissionDenied as error:
-            raise ValidationError(
-                str(error.detail), code="move_after_start"
-            ) from error
+            raise ValidationError(str(error.detail), code="move_after_start") from error
         return cleaned_data
