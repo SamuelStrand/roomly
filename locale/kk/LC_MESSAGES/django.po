@@ -34,17 +34,241 @@ msgid "Room booking administration"
 msgstr "Аудиторияларды брондауды басқару"
 
 #: settings/base.py
-msgid "Overview"
-msgstr "Шолу"
-
-#: settings/base.py
-msgid "Administration"
-msgstr "Әкімшілік"
-
-#: settings/base.py
 msgid "Users"
 msgstr "Пайдаланушылар"
 
 #: settings/base.py
 msgid "Groups"
 msgstr "Топтар"
+
+msgid "Dashboard"
+msgstr "Басты бет"
+
+msgid "Users and Groups"
+msgstr "Пайдаланушылар мен топтар"
+
+msgid "Roomly Administration"
+msgstr "Roomly басқару тақтасы"
+
+msgid "Roomly Admin"
+msgstr "Roomly әкімшілік тақтасы"
+
+msgid "Spaces"
+msgstr "Бөлмелер"
+
+msgid "Buildings"
+msgstr "Ғимараттар"
+
+msgid "Space types"
+msgstr "Бөлме түрлері"
+
+msgid "Equipment"
+msgstr "Жабдық"
+
+msgid "Bookings"
+msgstr "Брондаулар"
+
+msgid "Schedules"
+msgstr "Кесте"
+
+msgid "Opening hours"
+msgstr "Жұмыс уақыты"
+
+msgid "Blocked periods"
+msgstr "Бұғаттау кезеңдері"
+
+msgid "Notifications"
+msgstr "Хабарландырулар"
+
+msgid "All applications"
+msgstr "Барлық қолданбалар"
+
+msgid "Type to search"
+msgstr "Іздеу сөзін енгізіңіз"
+
+msgid "Search apps and models..."
+msgstr "Қолданбалар мен модельдерді іздеу…"
+
+msgid "Apply Filters"
+msgstr "Сүзгілерді қолдану"
+
+msgid "Reset filters"
+msgstr "Сүзгілерді қалпына келтіру"
+
+msgid "Filters"
+msgstr "Сүзгілер"
+
+msgid "Run"
+msgstr "Орындау"
+
+msgid "Add row"
+msgstr "Жол қосу"
+
+msgid "Light"
+msgstr "Ашық"
+
+msgid "Dark"
+msgstr "Қараңғы"
+
+msgid "System"
+msgstr "Жүйелік"
+
+msgid "Go back"
+msgstr "Артқа"
+
+msgid "No results found"
+msgstr "Ештеңе табылмады"
+
+msgid "Nothing matched your search"
+msgstr "Сұрауыңыз бойынша ештеңе табылмады"
+
+msgid "Recent searches"
+msgstr "Соңғы сұраулар"
+
+msgid "No data"
+msgstr "Деректер жоқ"
+
+msgid "This page yielded into no results. Create a new item or reset your filters."
+msgstr "Бұл бетте жазбалар жоқ. Жазба қосыңыз немесе сүзгілерді қалпына келтіріңіз."
+
+msgid "Available shortcuts"
+msgstr "Пернелер тіркесімдері"
+
+msgid "General"
+msgstr "Жалпы"
+
+msgid "Global shortcuts"
+msgstr "Жалпы пернелер тіркесімдері"
+
+msgid "Changelist shortcuts"
+msgstr "Тізімдегі әрекеттер"
+
+msgid "Command tool shortcuts"
+msgstr "Іздеу пәрмендері"
+
+msgid "Open command tool"
+msgstr "Пәрмендер тақтасын ашу"
+
+msgid "Open shortcuts list"
+msgstr "Пернелер тіркесімдерінің тізімін ашу"
+
+msgid "Toggle sidebar"
+msgstr "Бүйірлік тақтаны көрсету немесе жасыру"
+
+msgid "Toggle dark/light mode"
+msgstr "Тақырыпты ауыстыру"
+
+msgid "Toggle filter"
+msgstr "Сүзгіні көрсету немесе жасыру"
+
+msgid "Toggle password visibility"
+msgstr "Құпиясөзді көрсету немесе жасыру"
+
+msgid "Create new record"
+msgstr "Жазба қосу"
+
+msgid "Navigate"
+msgstr "Жылжу"
+
+msgid "Open selection"
+msgstr "Таңдалғанын ашу"
+
+msgid "Open selection in new tab"
+msgstr "Таңдалғанын жаңа қойындыда ашу"
+
+msgid "Close"
+msgstr "Жабу"
+
+#, python-format
+msgid "Select %s to change"
+msgstr "Өзгерту үшін жазбаны таңдаңыз (%s)"
+
+msgid "Given token not valid for any token type"
+msgstr "Токен рұқсат етілген түрлердің ешқайсысына сәйкес келмейді."
+
+msgid "Token is invalid"
+msgstr "Токен жарамсыз."
+
+msgid "Token is expired"
+msgstr "Токеннің мерзімі аяқталды."
+
+msgid "Token has wrong type"
+msgstr "Токен түрі қате."
+
+msgid "Authorization header must contain two space-delimited values"
+msgstr "Authorization тақырыбында бос орынмен бөлінген екі мән болуы керек."
+
+msgid "Select"
+msgstr "Таңдау"
+
+msgid "Next"
+msgstr "Келесі"
+
+msgid "Previous"
+msgstr "Алдыңғы"
+
+msgid "Cancel"
+msgstr "Бас тарту"
+
+msgid "Submit"
+msgstr "Жіберу"
+
+msgid "Return to site"
+msgstr "Сайтқа оралу"
+
+msgid "This item will be deleted."
+msgstr "Бұл жазба жойылады."
+
+msgid "You have been successfully logged out from the administration"
+msgstr "Сіз басқару тақтасынан шықтыңыз."
+
+msgid "Forgotten your password or username?"
+msgstr "Құпиясөзді немесе пайдаланушы атын ұмыттыңыз ба?"
+
+msgid "After you've created a user, you’ll be able to edit more user options."
+msgstr "Пайдаланушыны қосқаннан кейін қосымша параметрлерді өзгерте аласыз."
+
+msgid "Summary"
+msgstr "Қорытынды"
+
+msgid "Objects"
+msgstr "Нысандар"
+
+msgid "You don’t have permission to view or edit anything."
+msgstr "Жазбаларды көруге немесе өзгертуге рұқсатыңыз жоқ."
+
+msgid "This object doesn’t have a change history. It probably wasn’t added via this admin site."
+msgstr "Бұл нысанның өзгерістер тарихы жоқ. Ол басқару тақтасынан тыс қосылған болуы мүмкін."
+
+msgid "Recent actions"
+msgstr "Соңғы әрекеттер"
+
+msgid "Yes, I’m sure"
+msgstr "Иә, сенімдімін"
+
+msgid "No, take me back"
+msgstr "Жоқ, артқа қайту"
+
+msgid "View"
+msgstr "Көру"
+
+msgid "Remove from sorting"
+msgstr "Сұрыптаудан шығару"
+
+msgid "Toggle sorting"
+msgstr "Сұрыптау ретін өзгерту"
+
+msgid "Show counts"
+msgstr "Санын көрсету"
+
+msgid "Hide counts"
+msgstr "Санын жасыру"
+
+msgid "Save and view"
+msgstr "Сақтау және көру"
+
+msgid "Clear all filters"
+msgstr "Барлық сүзгілерді қалпына келтіру"
+
+msgid "Please enter your old password, for security’s sake, and then enter your new password twice so we can verify you typed it in correctly."
+msgstr "Қауіпсіздік үшін ескі құпиясөзді енгізіңіз. Содан кейін жаңа құпиясөзді екі рет енгізіңіз."

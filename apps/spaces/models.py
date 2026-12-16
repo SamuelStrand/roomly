@@ -15,6 +15,7 @@ from django.db.models import (
 from django.utils.translation import gettext_lazy as _
 
 from apps.abstracts.models import AbstractBaseModel
+from apps.abstracts.translations import get_translated_value
 
 NAME_MAX_LENGTH = 100
 NUMBER_MAX_LENGTH = 20
@@ -47,7 +48,7 @@ class Building(AbstractBaseModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
-        return self.name
+        return get_translated_value(self, "name")
 
 
 class SpaceType(AbstractBaseModel):
@@ -77,7 +78,7 @@ class SpaceType(AbstractBaseModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
-        return self.name
+        return get_translated_value(self, "name")
 
 
 class Equipment(AbstractBaseModel):
@@ -107,7 +108,7 @@ class Equipment(AbstractBaseModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
-        return self.name
+        return get_translated_value(self, "name")
 
 
 class Space(AbstractBaseModel):

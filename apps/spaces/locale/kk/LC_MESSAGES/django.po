@@ -53,6 +53,7 @@ msgid "Capacity"
 msgstr "Сыйымдылығы"
 
 #: apps/spaces/exports.py
+msgctxt "room export"
 msgid "Active"
 msgstr "Белсенді"
 

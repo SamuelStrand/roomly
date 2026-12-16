@@ -1,8 +1,12 @@
 import os
 from datetime import timedelta
 
+from django.apps import apps
+from django.http import HttpRequest
 from django.urls import reverse_lazy
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_noop
 
 from settings.beat import BEAT_SCHEDULE
 from settings.conf import *
@@ -187,8 +191,107 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
+# Keep these library messages when we run makemessages.
+ADMIN_AND_TOKEN_MESSAGES = (
+    gettext_noop("All applications"),
+    gettext_noop("Type to search"),
+    gettext_noop("Search apps and models..."),
+    gettext_noop("Apply Filters"),
+    gettext_noop("Reset filters"),
+    gettext_noop("Filters"),
+    gettext_noop("Run"),
+    gettext_noop("Add row"),
+    gettext_noop("Light"),
+    gettext_noop("Dark"),
+    gettext_noop("System"),
+    gettext_noop("Go back"),
+    gettext_noop("No results found"),
+    gettext_noop("Nothing matched your search"),
+    gettext_noop("Recent searches"),
+    gettext_noop("No data"),
+    gettext_noop(
+        "This page yielded into no results. Create a new item or reset your filters."
+    ),
+    gettext_noop("Available shortcuts"),
+    gettext_noop("General"),
+    gettext_noop("Global shortcuts"),
+    gettext_noop("Changelist shortcuts"),
+    gettext_noop("Command tool shortcuts"),
+    gettext_noop("Open command tool"),
+    gettext_noop("Open shortcuts list"),
+    gettext_noop("Toggle sidebar"),
+    gettext_noop("Toggle dark/light mode"),
+    gettext_noop("Toggle filter"),
+    gettext_noop("Toggle password visibility"),
+    gettext_noop("Create new record"),
+    gettext_noop("Navigate"),
+    gettext_noop("Open selection"),
+    gettext_noop("Open selection in new tab"),
+    gettext_noop("Close"),
+    gettext_noop("Select"),
+    gettext_noop("Next"),
+    gettext_noop("Previous"),
+    gettext_noop("Cancel"),
+    gettext_noop("Submit"),
+    gettext_noop("Return to site"),
+    gettext_noop("This item will be deleted."),
+    gettext_noop("You have been successfully logged out from the administration"),
+    gettext_noop("Forgotten your password or username?"),
+    gettext_noop(
+        "After you've created a user, you’ll be able to edit more user options."
+    ),
+    gettext_noop("Summary"),
+    gettext_noop("Objects"),
+    gettext_noop("You don’t have permission to view or edit anything."),
+    gettext_noop(
+        "This object doesn’t have a change history. It probably wasn’t added "
+        "via this admin site."
+    ),
+    gettext_noop("Recent actions"),
+    gettext_noop("Yes, I’m sure"),
+    gettext_noop("No, take me back"),
+    gettext_noop("View"),
+    gettext_noop("Remove from sorting"),
+    gettext_noop("Toggle sorting"),
+    gettext_noop("Show counts"),
+    gettext_noop("Hide counts"),
+    gettext_noop("Save and view"),
+    gettext_noop("Clear all filters"),
+    gettext_noop(
+        "Please enter your old password, for security’s sake, and then enter "
+        "your new password twice so we can verify you typed it in correctly."
+    ),
+    gettext_noop("Select %s to change"),
+    gettext_noop("Given token not valid for any token type"),
+    gettext_noop("Token is invalid"),
+    gettext_noop("Token is expired"),
+    gettext_noop("Token has wrong type"),
+    gettext_noop("Authorization header must contain two space-delimited values"),
+)
+
+
+def sidebar_item(title: Promise, icon: str, model: str) -> dict[str, object]:
+    """Show a link only if the user can open the model list."""
+
+    def can_view(request: HttpRequest) -> bool:
+        from django.contrib import admin
+
+        model_admin = admin.site.get_model_admin(apps.get_model(model))
+        return model_admin.has_module_permission(
+            request
+        ) and model_admin.has_view_permission(request)
+
+    name = model.lower().replace(".", "_")
+    return {
+        "title": title,
+        "icon": icon,
+        "link": reverse_lazy(f"admin:{name}_changelist"),
+        "permission": can_view,
+    }
+
+
 UNFOLD = {
-    "SITE_TITLE": "Roomly Admin",
+    "SITE_TITLE": _("Roomly Admin"),
     "SITE_HEADER": "Roomly",
     "SITE_SUBHEADER": _("Room booking administration"),
     "SITE_SYMBOL": "meeting_room",
@@ -219,14 +322,14 @@ UNFOLD = {
                 "title": _("Roomly"),
                 "items": [
                     {
-                        "title": _("Overview"),
-                        "icon": "home",
+                        "title": _("Dashboard"),
+                        "icon": "dashboard",
                         "link": reverse_lazy("admin:index"),
                     },
                 ],
             },
             {
-                "title": _("Administration"),
+                "title": _("Users and Groups"),
                 "separator": True,
                 "items": [
                     {
@@ -243,6 +346,42 @@ UNFOLD = {
                         "link": reverse_lazy("admin:auth_group_changelist"),
                         "permission": "apps.users.admin.can_view_groups",
                     },
+                ],
+            },
+            {
+                "title": _("Spaces"),
+                "items": [
+                    sidebar_item(_("Buildings"), "apartment", "spaces.Building"),
+                    sidebar_item(_("Space types"), "category", "spaces.SpaceType"),
+                    sidebar_item(_("Equipment"), "devices", "spaces.Equipment"),
+                    sidebar_item(_("Spaces"), "meeting_room", "spaces.Space"),
+                ],
+            },
+            {
+                "title": _("Bookings"),
+                "items": [
+                    sidebar_item(_("Bookings"), "event_available", "bookings.Booking"),
+                ],
+            },
+            {
+                "title": _("Schedules"),
+                "items": [
+                    sidebar_item(
+                        _("Opening hours"), "schedule", "schedules.OpeningHours"
+                    ),
+                    sidebar_item(
+                        _("Blocked periods"), "event_busy", "schedules.BlockedPeriod"
+                    ),
+                ],
+            },
+            {
+                "title": _("Notifications"),
+                "items": [
+                    sidebar_item(
+                        _("Notifications"),
+                        "notifications",
+                        "notifications.Notification",
+                    ),
                 ],
             },
         ],

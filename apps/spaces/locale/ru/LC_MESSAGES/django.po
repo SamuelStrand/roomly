@@ -54,8 +54,9 @@ msgid "Capacity"
 msgstr "Вместимость"
 
 #: apps/spaces/exports.py
+msgctxt "room export"
 msgid "Active"
-msgstr "Активна"
+msgstr "Активность"
 
 #: apps/spaces/exports.py
 msgid "Yes"
@@ -91,7 +92,7 @@ msgstr "Типы помещений"
 
 #: apps/spaces/models.py
 msgid "Is active"
-msgstr "Активна"
+msgstr "Активность"
 
 #: apps/spaces/models.py
 msgid "Space"

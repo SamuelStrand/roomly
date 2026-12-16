@@ -33,13 +33,13 @@ msgstr "Жеткізу қатесі"
 msgid "Is read"
 msgstr "Оқылды"
 
-msgid "Mark selected unread notification as read."
+msgid "Mark selected notifications as read"
 msgstr "Таңдалған хабарландыруларды оқылды деп белгілеу."
 
 msgid "Message"
 msgstr "Хабарлама"
 
-msgid "Message need to be filled."
+msgid "Enter a message."
 msgstr "Хабарлама бос болмауы керек."
 
 msgid "Message in Kazakh"
@@ -79,7 +79,7 @@ msgstr "Алушы"
 msgid "Recipient email"
 msgstr "Алушының электрондық поштасы"
 
-msgid "Recipient should match booking creator"
+msgid "The recipient must be the person who made the booking."
 msgstr "Алушы брондауды жасаған адам болуы керек."
 
 msgid "Roomly booking notice"
@@ -117,3 +117,7 @@ msgid "Marked %(count)d notification as read."
 msgid_plural "Marked %(count)d notifications as read."
 msgstr[0] "%(count)d хабарландыру оқылды деп белгіленді."
 msgstr[1] "%(count)d хабарландыру оқылды деп белгіленді."
+
+#, python-format
+msgid "Notification #%(id)s"
+msgstr "№%(id)s хабарландыру"

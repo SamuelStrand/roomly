@@ -16,10 +16,11 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from django.utils.translation import gettext_lazy as _
 
-admin.site.site_header = "Roomly Administration"
-admin.site.site_title = "Roomly Admin"
-admin.site.index_title = "Roomly Administration"
+admin.site.site_header = _("Roomly Administration")
+admin.site.site_title = _("Roomly Admin")
+admin.site.index_title = _("Roomly Administration")
 
 urlpatterns = [
     path('admin/', admin.site.urls),
