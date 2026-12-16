@@ -3,9 +3,11 @@ from collections.abc import Sequence
 from contextlib import suppress
 from datetime import datetime, timedelta
 from smtplib import (
+    SMTPDataError,
     SMTPException,
     SMTPRecipientsRefused,
     SMTPResponseException,
+    SMTPSenderRefused,
     SMTPServerDisconnected,
 )
 from uuid import uuid4
@@ -344,13 +346,19 @@ def send_unread_digest(self: Task, user_id: int) -> str:
                 client.eval(FINISH_DIGEST_CLAIM, 1, key, owner, 0)
                 raise
 
-            send_notice_email(
-                recipient.email,
-                subject,
-                _("Your latest unread booking notifications:"),
-                connection=connection,
-                items=items,
-            )
+            try:
+                send_notice_email(
+                    recipient.email,
+                    subject,
+                    _("Your latest unread booking notifications:"),
+                    connection=connection,
+                    items=items,
+                )
+            except (SMTPRecipientsRefused, SMTPSenderRefused, SMTPDataError) as exc:
+                # An SMTP refusal confirms the message was not accepted.
+                if is_transient_email_error(exc, before_send=False):
+                    client.eval(FINISH_DIGEST_CLAIM, 1, key, owner, 0)
+                raise
 
             if not client.eval(
                 FINISH_DIGEST_CLAIM,
