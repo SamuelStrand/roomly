@@ -8,3 +8,6 @@ class AbstractsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.abstracts"
     verbose_name = _("Shared models")
+
+    def ready(self) -> None:
+        from apps.abstracts import lookups  # noqa: F401

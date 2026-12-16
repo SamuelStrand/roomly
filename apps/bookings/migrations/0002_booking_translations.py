@@ -4,30 +4,35 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    dependencies = (("bookings", "0001_initial"),)
 
-    dependencies = [
-        ('bookings', '0001_initial'),
-    ]
-
-    operations = [
+    operations = (
         migrations.AddField(
-            model_name='booking',
-            name='purpose_kk',
-            field=models.CharField(blank=True, max_length=255, verbose_name='Purpose (Kazakh)'),
+            model_name="booking",
+            name="purpose_kk",
+            field=models.CharField(
+                blank=True, max_length=255, verbose_name="Purpose (Kazakh)"
+            ),
         ),
         migrations.AddField(
-            model_name='booking',
-            name='purpose_ru',
-            field=models.CharField(blank=True, max_length=255, verbose_name='Purpose (Russian)'),
+            model_name="booking",
+            name="purpose_ru",
+            field=models.CharField(
+                blank=True, max_length=255, verbose_name="Purpose (Russian)"
+            ),
         ),
         migrations.AddField(
-            model_name='booking',
-            name='rejection_reason_kk',
-            field=models.TextField(blank=True, verbose_name='Rejection reason (Kazakh)'),
+            model_name="booking",
+            name="rejection_reason_kk",
+            field=models.TextField(
+                blank=True, verbose_name="Rejection reason (Kazakh)"
+            ),
         ),
         migrations.AddField(
-            model_name='booking',
-            name='rejection_reason_ru',
-            field=models.TextField(blank=True, verbose_name='Rejection reason (Russian)'),
+            model_name="booking",
+            name="rejection_reason_ru",
+            field=models.TextField(
+                blank=True, verbose_name="Rejection reason (Russian)"
+            ),
         ),
-    ]
+    )

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import ClassVar
+
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import (
@@ -25,12 +27,10 @@ from apps.spaces.models import Space
 
 
 class Booking(AbstractBaseModel):
-
     PURPOSE_MAX_LENGTH = 255
     STATUS_MAX_LENGTH = 20
 
     class Status(TextChoices):
-
         PENDING = "pending", _("Pending")
         APPROVED = "approved", _("Approved")
         REJECTED = "rejected", _("Rejected")
@@ -41,7 +41,7 @@ class Booking(AbstractBaseModel):
 
     ACTIVE_STATUSES = (Status.PENDING, Status.APPROVED)
 
-    ALLOWED_TRANSITIONS = {
+    ALLOWED_TRANSITIONS: ClassVar[dict[Status, tuple[Status, ...]]] = {
         Status.PENDING: (Status.APPROVED, Status.REJECTED, Status.CANCELLED),
         Status.APPROVED: (Status.CANCELLED, Status.COMPLETED),
     }
@@ -114,19 +114,19 @@ class Booking(AbstractBaseModel):
         verbose_name = _("Booking")
         verbose_name_plural = _("Bookings")
         ordering = ("-start_time",)
-        constraints = [
+        constraints = (
             CheckConstraint(
                 condition=Q(start_time__lt=F("end_time")),
                 name="booking_start_before_end",
                 violation_error_message=_("End time must be after start time."),
             ),
-        ]
-        indexes = [
+        )
+        indexes = (
             Index(
                 fields=["space", "status", "start_time"],
                 name="booking_space_status_start_idx",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         # Not lazy: __str__ has to return a real str.
@@ -205,10 +205,7 @@ class Booking(AbstractBaseModel):
                             "new": self.Status(self.status).label,
                         },
                     )
-                elif (
-                    self.status == self.Status.COMPLETED
-                    and saved.end_time > now
-                ):
+                elif self.status == self.Status.COMPLETED and saved.end_time > now:
                     fail(
                         _("A booking can be completed only after it has ended."),
                         "not_ended",
@@ -241,11 +238,7 @@ class Booking(AbstractBaseModel):
         ):
             fail(_("Start time must be in the future."), "start_in_past")
 
-        if (
-            (is_new or moved or approving)
-            and self.user_id
-            and not self.user.is_active
-        ):
+        if (is_new or moved or approving) and self.user_id and not self.user.is_active:
             fail(_("The applicant's account is not active."), "inactive_user")
 
         if (

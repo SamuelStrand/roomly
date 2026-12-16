@@ -1,6 +1,7 @@
 from typing import Any
 
 from django.contrib.admin import register
+from django.db.models import QuerySet
 from django.forms import ModelForm
 from django.http import HttpRequest
 from django.utils import timezone as django_timezone
@@ -14,7 +15,6 @@ from apps.bookings.services import queue_notice
 
 @register(Booking)
 class BookingAdmin(ModelAdmin):
-
     REQUEST_FIELDS = ("user", "space", "purpose", "start_time", "end_time")
     DETAIL_FIELDS = ("space", "purpose", "start_time", "end_time")
     MODERATION_FIELDS = (
@@ -36,12 +36,32 @@ class BookingAdmin(ModelAdmin):
         "reviewed_by",
     )
     list_filter = ("status", "space")
-    search_fields = ("purpose", "user__email", "user__full_name", "space__name")
+    search_fields = (
+        "purpose",
+        "user__email",
+        "user__full_name",
+        "space__name__name_contains",
+        "space__name_ru__name_contains",
+        "space__name_kk__name_contains",
+    )
     date_hierarchy = "start_time"
     autocomplete_fields = ("user", "space")
     list_select_related = ("user", "space", "reviewed_by")
     readonly_fields = ("reviewed_by", "reviewed_at", "created_at", "updated_at")
     actions = None
+
+    def get_search_results(
+        self, request: HttpRequest, queryset: QuerySet[Booking], search_term: str
+    ) -> tuple[QuerySet[Booking], bool]:
+        if (
+            request.resolver_match is not None
+            and request.resolver_match.url_name == "autocomplete"
+            and request.GET.get("app_label") == "notifications"
+            and request.GET.get("model_name") == "notification"
+            and request.GET.get("field_name") == "booking"
+        ):
+            queryset = queryset.filter(deleted_at__isnull=True)
+        return super().get_search_results(request, queryset, search_term)
 
     def get_object(
         self,
@@ -111,10 +131,7 @@ class BookingAdmin(ModelAdmin):
         # Admin's transaction is still open, so these publish after commit.
         if not change:
             queue_notice(obj, "submitted")
-        elif (
-            "status" in form.changed_data
-            and obj.status != Booking.Status.COMPLETED
-        ):
+        elif "status" in form.changed_data and obj.status != Booking.Status.COMPLETED:
             queue_notice(obj, obj.status)
 
     def has_delete_permission(

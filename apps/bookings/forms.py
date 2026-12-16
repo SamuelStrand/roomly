@@ -4,12 +4,11 @@ from django.core.exceptions import ValidationError
 from rest_framework.exceptions import PermissionDenied
 
 from apps.bookings.models import Booking
-from apps.bookings.services import check_can_cancel, check_can_move
+from apps.bookings.services import check_can_cancel, check_can_move, lock_applicant
 from apps.spaces.locking import SpaceLockForm
 
 
 class BookingAdminForm(SpaceLockForm):
-
     class Meta:
         model = Booking
         fields = "__all__"
@@ -24,9 +23,7 @@ class BookingAdminForm(SpaceLockForm):
                 *Booking.ALLOWED_TRANSITIONS.get(current, ()),
             )
             status_field.choices = [
-                choice
-                for choice in Booking.Status.choices
-                if choice[0] in reachable
+                choice for choice in Booking.Status.choices if choice[0] in reachable
             ]
 
     def clean(self) -> dict[str, Any]:
@@ -36,7 +33,11 @@ class BookingAdminForm(SpaceLockForm):
                 for suffix in ("_ru", "_kk"):
                     setattr(self.instance, field + suffix, cleaned_data[field])
         if self.instance._state.adding:
+            applicant = cleaned_data.get("user")
+            if applicant is not None:
+                cleaned_data["user"] = lock_applicant(applicant.pk)
             return cleaned_data
+        self.instance.user = lock_applicant(self.instance.user_id)
         # super() took the locks, so this is the row the write replaces.
         stored = Booking.objects.get(pk=self.instance.pk)
         if cleaned_data.get("status") == Booking.Status.CANCELLED:
@@ -50,7 +51,5 @@ class BookingAdminForm(SpaceLockForm):
         try:
             check_can_move(stored, cleaned_data, self.user)
         except PermissionDenied as error:
-            raise ValidationError(
-                str(error.detail), code="move_after_start"
-            ) from error
+            raise ValidationError(str(error.detail), code="move_after_start") from error
         return cleaned_data

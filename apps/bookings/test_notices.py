@@ -17,7 +17,6 @@ from apps.spaces.models import Space
 
 
 class NoticeFixture(ActionFixture):
-
     def queued(self, request: object) -> list[tuple[str, str]]:
         """Run one write as if it committed and return (task, event key)."""
         self.receipt.reset_mock()
@@ -39,7 +38,6 @@ class NoticeFixture(ActionFixture):
 
 
 class NoticeTriggerTest(NoticeFixture, APITestCase):
-
     def test_api_events_queue_once(self) -> None:
         queued = self.queued(self.create)
         booking = Booking.objects.get()
@@ -167,7 +165,6 @@ class NoticeTriggerTest(NoticeFixture, APITestCase):
 
 
 class NoticeTaskTest(NoticeFixture, APITestCase):
-
     def args_of(self, request: object) -> tuple:
         self.queued(request)
         calls = self.receipt.call_args_list + self.decision.call_args_list

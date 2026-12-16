@@ -197,7 +197,7 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
         filters.is_valid(raise_exception=True)
         values = filters.validated_data
         if "name" in values:
-            queryset = queryset.filter(full_name__icontains=values["name"])
+            queryset = queryset.filter(full_name__name_contains=values["name"])
         if "role" in values:
             queryset = queryset.filter(role=values["role"])
         if "is_active" in values:

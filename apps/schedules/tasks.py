@@ -102,11 +102,18 @@ def send_timetable_copy(
             hours = _("Closed")
             if opening:
                 hours = f"{opening['opens_at'][:5]}–{opening['closes_at'][:5]}"
-            lines = [f"{date_format(day_date, 'DATE_FORMAT')} · {day['weekday_label']}", hours]
+            lines = [
+                f"{date_format(day_date, 'DATE_FORMAT')} · {day['weekday_label']}",
+                hours,
+            ]
             for block in day["blocked_periods"]:
                 block_start = datetime.fromisoformat(block["start_time"])
                 block_end = datetime.fromisoformat(block["end_time"])
-                end_label = "24:00" if block_end.date() > day_date else block_end.strftime("%H:%M")
+                end_label = (
+                    "24:00"
+                    if block_end.date() > day_date
+                    else block_end.strftime("%H:%M")
+                )
                 lines.append(
                     _("Blocked: %(start)s – %(end)s")
                     % {
@@ -152,7 +159,9 @@ def audit_rooms_without_opening_hours() -> None:
     for user in staff:
         with translation.override(get_preferred_language(user)):
             subject = _("Active rooms without weekly opening hours")
-            body = _("Rooms without weekly opening hours on %(date)s:") % {"date": today}
+            body = _("Rooms without weekly opening hours on %(date)s:") % {
+                "date": today
+            }
             items = []
             for room in rooms:
                 name = get_translated_value(room, "name")

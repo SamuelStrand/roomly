@@ -91,7 +91,6 @@ class BookingApiFixture(RoomFixture):
 
 
 class BookingCreateTest(BookingApiFixture, APITestCase):
-
     def test_create_assigns_user_and_pending(self) -> None:
         response = self.client.post(
             LIST_URL,
@@ -175,7 +174,6 @@ class BookingCreateTest(BookingApiFixture, APITestCase):
 
 
 class BookingAccessTest(BookingApiFixture, APITestCase):
-
     def test_owner_reads_and_updates_pending(self) -> None:
         booking = self.stored()
 
@@ -275,7 +273,6 @@ class BookingAccessTest(BookingApiFixture, APITestCase):
 
 
 class BookingArchiveTest(BookingApiFixture, APITestCase):
-
     def test_delete_cancels_and_archives(self) -> None:
         booking = self.stored(status=Booking.Status.APPROVED)
 
@@ -332,7 +329,6 @@ class BookingArchiveTest(BookingApiFixture, APITestCase):
 
 
 class BookingAdminTextTest(BookingApiFixture, APITestCase):
-
     def test_admin_can_add_a_booking_in_one_language(self) -> None:
         self.client.force_login(self.user)
 
@@ -349,4 +345,6 @@ class BookingAdminTextTest(BookingApiFixture, APITestCase):
 
         self.assertEqual(response.status_code, 302)
         booking = Booking.objects.get()
-        self.assertEqual((booking.purpose, booking.purpose_ru, booking.purpose_kk), ("Study",) * 3)
+        self.assertEqual(
+            (booking.purpose, booking.purpose_ru, booking.purpose_kk), ("Study",) * 3
+        )

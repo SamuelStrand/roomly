@@ -12,6 +12,7 @@ from apps.abstracts.translations import (
     TranslatedFieldsSerializerMixin,
     TranslatedTextField,
 )
+from apps.bookings.models import Booking
 from apps.notifications.models import Notification
 from apps.notifications.services import record_notification
 from apps.users.models import CustomUser
@@ -38,6 +39,9 @@ class NotificationReadSerializer(ModelSerializer):
 class NotificationCreateSerializer(TranslatedFieldsSerializerMixin, ModelSerializer):
     """Send a notice to the applicant unless a recipient is selected explicitly."""
 
+    booking = PrimaryKeyRelatedField(
+        queryset=Booking.objects.filter(deleted_at__isnull=True)
+    )
     recipient = PrimaryKeyRelatedField(
         queryset=CustomUser.objects.all(), required=False
     )
