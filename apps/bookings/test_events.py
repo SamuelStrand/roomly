@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from unittest.mock import patch
 
+from django.contrib.messages import get_messages
+from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from apps.bookings.services import create_booking
@@ -125,3 +127,68 @@ class QueuedBeforeThisReleaseTest(EventFixture, APITestCase):
             self.assertIn("461", message)
             self.assertIn("Lab", message)
             self.assertNotIn("512", message)
+
+
+class AdminLanguageTest(EventFixture, APITestCase):
+    COLUMNS = {
+        "ru": ("Заявитель", "Комната", "Время начала", "Время окончания", "Статус", "Рассмотрел"),
+        "kk": ("Өтінім беруші", "Бөлме", "Басталу уақыты", "Аяқталу уақыты", "Күйі", "Қараған"),
+    }
+    FORM = {
+        "ru": ("Заявка", "Модерация", "Даты записи", "Цель (русский)",
+               "Причина отказа (казахский)", "Дата рассмотрения"),
+        "kk": ("Өтінім", "Модерация", "Жазба күндері", "Мақсаты (орысша)",
+               "Бас тарту себебі (қазақша)", "Қаралған уақыты"),
+    }
+    CAPTION = {
+        "ru": "Бронирование №%s (Ожидает рассмотрения)",
+        "kk": "№%s брондау (Қарауды күтуде)",
+    }
+
+    def speak(self, language: str) -> None:
+        self.user.preferred_language = language
+        self.user.save()
+
+    def test_columns(self) -> None:
+        self.stored(10)
+        url = reverse("admin:bookings_booking_changelist")
+        for language, columns in self.COLUMNS.items():
+            self.speak(language)
+            response = self.admin.get(url)
+            for text in columns:
+                with self.subTest(language=language, column=text):
+                    self.assertContains(response, text)
+
+    def test_form_labels_and_status_caption(self) -> None:
+        booking = self.stored(10)
+        url = reverse("admin:bookings_booking_change", args=[booking.pk])
+        for language, labels in self.FORM.items():
+            self.speak(language)
+            response = self.admin.get(url)
+            for text in (*labels, self.CAPTION[language] % booking.pk):
+                with self.subTest(language=language, label=text):
+                    self.assertContains(response, text)
+
+    def test_moderation_feedback(self) -> None:
+        for hour, language, expected in (
+            (10, "ru", "успешно изменен"),
+            (12, "kk", "сәтті өзгертілді"),
+        ):
+            booking = self.stored(hour)
+            self.speak(language)
+            data = {
+                **self.split("start_time", hour),
+                **self.split("end_time", hour + 1),
+            }
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.admin.post(
+                    reverse("admin:bookings_booking_change", args=[booking.pk]),
+                    {**self.admin_data(hour), **data, "status": "approved",
+                     "rejection_reason": "", "rejection_reason_ru": "",
+                     "rejection_reason_kk": ""},
+                )
+            self.assertEqual(response.status_code, 302)
+            message = str(list(get_messages(response.wsgi_request))[-1])
+            with self.subTest(language=language):
+                self.assertIn(expected, message)
+                self.assertNotIn("Booking", message)
