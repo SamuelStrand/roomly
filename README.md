@@ -163,9 +163,11 @@ the notice key `seed-demo:notification:<booking_id>`.
 
 Run the command again after practice. It keeps passwords and read status.
 It resets group and direct permissions for both demo accounts. If the hour
-is busy, it looks for a free future weekday. It keeps other bookings and
-moves only the demo request and the block marked `Maintenance (demo)`.
-Older blocks called `Maintenance` stay in place. Check the printed date again.
+is busy, it looks for a free future weekday and moves the demo request
+and the block marked `Maintenance (demo)`. It keeps approved bookings
+and creates a new pending request if needed. The completed demo booking
+always uses yesterday’s date. Older blocks called `Maintenance` stay in
+place. Check the printed date again.
 
 ## API
 
@@ -179,8 +181,10 @@ delete data or change a password.
    After 15 minutes, send `POST auth/token/refresh/` with `{"refresh":"{{refresh}}"}`.
    The refresh token lasts one day. Sign in again after a password change.
 3. Set `day` to the printed date (YYYY-MM-DD). Use IDs from list responses.
-   For example, set `space_id` to the ID of Room 461. Use a new email and
-   password for new accounts. Clear passwords and tokens before you share a copy.
+   Set `space_id` to the ID of Room 461 for the booking demo. To add
+   opening hours, use a room with no hours for that weekday. Use a new
+   email and password for new accounts. Clear passwords and tokens
+   before you share a copy.
 
 For sessions, send `GET auth/csrf/` first. The collection saves the CSRF token
 for login, registration and logout. Other requests use Bearer by default.
