@@ -21,7 +21,7 @@ from apps.bookings.tasks import (
     create_booking_decision_notice,
     create_booking_receipt,
 )
-from apps.spaces.locking import lock_for_write, save_with_locks
+from apps.spaces.locking import save_with_locks
 from apps.spaces.models import Space
 from apps.users.models import CustomUser
 
@@ -98,11 +98,12 @@ def lock_applicant(user_id: int) -> CustomUser:
 
 def create_booking(user: CustomUser, data: dict[str, Any]) -> Booking:
     booking = Booking(**data, user=user)
-    with transaction.atomic():
-        lock_for_write(booking)
+
+    def load_applicant() -> None:
         booking.user = lock_applicant(booking.user_id)
-        booking.full_clean()
-        booking.save()
+
+    with transaction.atomic():
+        save_with_locks(booking, load_applicant)
         queue_notice(booking, "submitted")
     return booking
 

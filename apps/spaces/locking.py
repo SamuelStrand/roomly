@@ -55,10 +55,9 @@ def save_with_locks(
     """
     Validate and save one instance: the entry point outside Admin.
 
-    change modifies an existing instance. It runs after the locks on the
-    re-read row, so what it checks, the clock included, is current when the
-    write happens. If it moves the instance to another room, pass that room
-    as new_space_id.
+    change runs after the room locks and before validation and save.
+    For an existing instance it uses the re-read row. If it moves the
+    instance to another room, pass that room as new_space_id.
 
     Call it once per transaction. Several calls inside one outer atomic()
     would take room locks out of order.
@@ -66,7 +65,8 @@ def save_with_locks(
     with transaction.atomic():
         lock_for_write(instance, new_space_id)
         if change is not None:
-            instance.refresh_from_db()
+            if not instance._state.adding:
+                instance.refresh_from_db()
             change()
         instance.full_clean()
         instance.save()
