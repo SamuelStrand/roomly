@@ -1,8 +1,12 @@
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.tokens import Token
 
+from apps.users.language import get_preferred_language
 from apps.users.models import CustomUser
 
 
@@ -27,3 +31,20 @@ class LoginSessionAuthentication(AccountSessionAuthentication):
         if authenticated is None:
             self.enforce_csrf(request)
         return authenticated
+
+
+class AccountJWTAuthentication(JWTAuthentication):
+    """Activate the verified account's language before DRF permissions."""
+
+    def authenticate(self, request: Request) -> tuple[CustomUser, Token] | None:
+        result = super().authenticate(request)
+        if result is None:
+            return None
+
+        user, token = result
+        language = get_preferred_language(user)
+
+        translation.activate(language)
+
+        request._request.LANGUAGE_CODE = language
+        return user, token
