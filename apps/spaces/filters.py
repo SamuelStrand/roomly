@@ -40,9 +40,9 @@ def filter_by_name(
 
     language = get_language_code(language)
     if language == settings.LANGUAGE_CODE:
-        return queryset.filter(name__icontains=text)
+        return queryset.filter(name__name_contains=text)
     translated_field = get_translation_field_name("name", language)
     return queryset.filter(
-        Q(**{f"{translated_field}__icontains": text})
-        | (Q(**{translated_field: ""}) & Q(name__icontains=text))
+        Q(**{f"{translated_field}__name_contains": text})
+        | (Q(**{translated_field: ""}) & Q(name__name_contains=text))
     )

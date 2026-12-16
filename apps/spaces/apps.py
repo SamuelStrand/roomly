@@ -10,5 +10,5 @@ class SpacesConfig(AppConfig):
     verbose_name = _("Spaces")
 
     def ready(self) -> None:
-        """Connect the catalog cache signals."""
-        from apps.spaces import signals  # noqa: F401
+        """Set up name search and catalog cache signals."""
+        from apps.spaces import lookups, signals  # noqa: F401

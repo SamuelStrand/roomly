@@ -1,3 +1,4 @@
+from re import escape, search
 from typing import ClassVar
 
 from django.core.validators import MinValueValidator
@@ -186,8 +187,14 @@ class Space(AbstractBaseModel):
             ),
         ]
 
+    def display_label(self, language: str | None = None) -> str:
+        name = get_translated_value(self, "name", language)
+        if search(rf"(?<!\w){escape(self.number)}(?!\w)", name):
+            return name
+        return f"{self.number} {name}"
+
     def __str__(self) -> str:
-        return f"{self.number} {self.name}"
+        return self.display_label()
 
 
 class SpaceEquipment(AbstractBaseModel):

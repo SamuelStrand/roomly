@@ -36,7 +36,14 @@ class BookingAdmin(ModelAdmin):
         "reviewed_by",
     )
     list_filter = ("status", "space")
-    search_fields = ("purpose", "user__email", "user__full_name", "space__name")
+    search_fields = (
+        "purpose",
+        "user__email",
+        "user__full_name",
+        "space__name__name_contains",
+        "space__name_ru__name_contains",
+        "space__name_kk__name_contains",
+    )
     date_hierarchy = "start_time"
     autocomplete_fields = ("user", "space")
     list_select_related = ("user", "space", "reviewed_by")
