@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, time, timedelta
 from typing import Any
 
 from django.apps import apps
@@ -13,10 +13,23 @@ from django.utils.crypto import get_random_string
 from django.utils.translation import gettext as _
 from redis.exceptions import RedisError
 
-from apps.bookings.fixtures import seed_bookings
+from apps.bookings.fixtures import (
+    PENDING_END,
+    PENDING_PURPOSE,
+    PENDING_START,
+    local_datetime,
+    seed_bookings,
+)
 from apps.bookings.models import Booking
 from apps.notifications.seed import seed_unread_notifications
-from apps.schedules.demo import seed_maintenance
+from apps.schedules.demo import (
+    DEMO_BLOCK_REASON,
+    MAINTENANCE_DURATION_HOURS,
+    MAINTENANCE_START_HOUR,
+    REQUIRED_OPEN_UNTIL_HOUR,
+    SATURDAY,
+    seed_maintenance,
+)
 from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.spaces.models import Building, Equipment, Space, SpaceEquipment, SpaceType
 from apps.spaces.usage import build_usage_summary, save_usage_summary
@@ -51,11 +64,7 @@ ROOMS = (
 
 
 DEMO_ROOM_NUMBER = "461"
-DEMO_BLOCK_REASON = "Maintenance"  # English reason of seed_maintenance
-SATURDAY = 5
 DEMO_SEARCH_DAYS = 14
-# Demo request 10:00-11:00 (FIN-BKG-05) and maintenance 12:00-13:00 (FIN-SCH-07).
-DEMO_SLOTS = ((time(10), time(11)), (time(12), time(13)))
 INACTIVE_ROOM = (
     "STORE",
     ("Storage room", "Складское помещение", "Қойма бөлмесі"),
@@ -104,9 +113,10 @@ def moderator_permissions() -> QuerySet[Permission]:
     return Permission.objects.filter(catalog_and_schedules | bookings | notifications)
 
 
-def grant_moderator_permissions(user: CustomUser) -> None:
-    """Set exactly the agreed rights, also on a repeat run."""
-    user.user_permissions.set(moderator_permissions())
+def set_demo_permissions(user: CustomUser) -> None:
+    """Restore the rights for this demo account."""
+    user.groups.clear()
+    user.user_permissions.set(moderator_permissions() if user.is_staff else [])
 
 
 def create_account(staff: bool) -> tuple[CustomUser, str | None]:
@@ -123,8 +133,7 @@ def create_account(staff: bool) -> tuple[CustomUser, str | None]:
             or existing.deleted_at is not None
         ):
             raise CommandError(f"The fixture address {email} is already in use.")
-        if staff:
-            grant_moderator_permissions(existing)
+        set_demo_permissions(existing)
         return existing, None
 
     password = get_random_string(24)
@@ -135,8 +144,7 @@ def create_account(staff: bool) -> tuple[CustomUser, str | None]:
         role=role,
         is_staff=staff,
     )
-    if staff:
-        grant_moderator_permissions(user)
+    set_demo_permissions(user)
     return user, password
 
 
@@ -193,75 +201,63 @@ def seed_inactive_room() -> Space:
     return room
 
 
-def slot_is_free(room: Space, day: date, start: time, end: time) -> bool:
-    """
-    No active booking and no blocked period in the room at this time.
+def next_demo_day(
+    room: Space,
+    student: CustomUser | None = None,
+    block: BlockedPeriod | None = None,
+) -> date:
+    """Keep the demo date if it works, or find the next free weekday."""
+    if not room.is_active:
+        raise CommandError(f"Room {room.number} is not active.")
 
-    The same rules as Booking.clean (pending and approved bookings) and
-    seed_maintenance (any blocked period).
-    """
-    start_at = timezone.make_aware(datetime.combine(day, start))
-    end_at = timezone.make_aware(datetime.combine(day, end))
-    booked = Booking.objects.filter(
-        space=room,
-        status__in=Booking.ACTIVE_STATUSES,
-        start_time__lt=end_at,
-        end_time__gt=start_at,
-    ).exists()
-    blocked = BlockedPeriod.objects.filter(
-        space=room,
-        start_time__lt=end_at,
-        end_time__gt=start_at,
-    ).exists()
-    return not booked and not blocked
+    first_day = timezone.localdate() + timedelta(days=1)
+    if block is not None:
+        first_day = max(first_day, timezone.localtime(block.start_time).date())
 
-
-def next_demo_day(room: Space) -> date:
-    """
-    The nearest future working day where both demo slots are free.
-
-    seed_maintenance (FIN-SCH-07) accepts only a future weekday. Real bookings
-    made during rehearsals can take a slot, so busy days are skipped.
-    """
-    day = timezone.localdate() + timedelta(days=1)
-    for _attempt in range(DEMO_SEARCH_DAYS):
-        if day.weekday() < SATURDAY and all(
-            slot_is_free(room, day, start, end) for start, end in DEMO_SLOTS
+    for offset in range(DEMO_SEARCH_DAYS):
+        day = first_day + timedelta(days=offset)
+        if (
+            day.weekday() >= SATURDAY
+            or not room.opening_hours.filter(
+                weekday=day.weekday(),
+                opens_at__lte=PENDING_START,
+                closes_at__gte=time(REQUIRED_OPEN_UNTIL_HOUR),
+            ).exists()
         ):
+            continue
+
+        start = local_datetime(day, PENDING_START)
+        end = local_datetime(
+            day, time(MAINTENANCE_START_HOUR + MAINTENANCE_DURATION_HOURS)
+        )
+        bookings = Booking.objects.filter(
+            space=room,
+            status__in=Booking.ACTIVE_STATUSES,
+            start_time__lt=end,
+            end_time__gt=start,
+        )
+        if student is not None:
+            bookings = bookings.exclude(
+                user=student,
+                status=Booking.Status.PENDING,
+                purpose=PENDING_PURPOSE[0],
+                deleted_at__isnull=True,
+                start_time=start,
+                end_time=local_datetime(day, PENDING_END),
+            )
+        blocks = BlockedPeriod.objects.filter(
+            space=room, start_time__lt=end, end_time__gt=start
+        )
+        if block is not None:
+            blocks = blocks.exclude(pk=block.pk)
+
+        if not bookings.exists() and not blocks.exists():
             return day
-        day += timedelta(days=1)
+
     raise CommandError(
-        f"Room {room.number} has no working day with free 10:00-11:00 and "
-        f"12:00-13:00 in the next {DEMO_SEARCH_DAYS} days."
+        f"Room {room.number} has no free weekday from 10:00 to 13:00 "
+        f"in the {DEMO_SEARCH_DAYS} days from {first_day}."
     )
-
-
-def current_demo_day(room: Space) -> date | None:
-    """
-    The date of the demo block if it is still ahead.
-
-    A rerun keeps the same demo day while it is in the future, so nothing moves.
-    """
-    block = BlockedPeriod.objects.filter(space=room, reason=DEMO_BLOCK_REASON).first()
-    if block is None:
-        return None
-    day = timezone.localtime(block.start_time).date()
-    return day if day > timezone.localdate() else None
-
-
-def seed_demo_block(room: Space, day: date) -> None:
-    """
-    One maintenance block in the demo room on the demo day.
-
-    A block left on an older date is replaced, so the demo never shows a past
-    block. seed_maintenance itself repeats safely on the same date.
-    """
-    old_blocks = BlockedPeriod.objects.filter(
-        space=room, reason=DEMO_BLOCK_REASON
-    ).exclude(start_time__date=day)
-    # Physical delete: the block is fixture data, not history worth keeping.
-    old_blocks.delete()
-    seed_maintenance(room=room, day=day)
 
 
 def model_counts() -> dict[str, int]:
@@ -279,19 +275,19 @@ class Command(BaseCommand):
         if not settings.DEBUG or settings.ENV_ID != "local":
             raise CommandError("Use seed_showcase with the local settings.")
 
-        call_command("seed_spaces", stdout=self.stdout)
         with transaction.atomic():
+            call_command("seed_spaces", stdout=self.stdout)
             accounts = [create_account(staff) for staff in (False, True)]
             student = accounts[0][0]
             seed_rooms()
             seed_inactive_room()
-            room = Space.objects.get(
+            room = Space.objects.select_for_update(of=("self",)).get(
                 building__name="KBTU Main Building",
                 number=DEMO_ROOM_NUMBER,
             )
-            day = current_demo_day(room) or next_demo_day(room)
-            # Order matters: the block is checked against active bookings.
-            seed_demo_block(room=room, day=day)  # Danaya, FIN-SCH-07
+            block = room.blocked_periods.filter(reason=DEMO_BLOCK_REASON).first()
+            day = next_demo_day(room, student, block)
+            seed_maintenance(room, day)
             bookings = seed_bookings(student=student, room=room, day=day)  # FIN-BKG-05
             seed_unread_notifications(  # Yerassyl, FIN-NTF-05
                 booking=bookings.pending,
@@ -304,6 +300,9 @@ class Command(BaseCommand):
             self.stderr.write("Redis is not available: the usage snapshot is skipped.")
 
         self.stdout.write(self.style.SUCCESS("KBTU showcase data is ready."))
+        self.stdout.write(
+            f"Room {room.number} demo date: {day} ({timezone.get_current_timezone_name()})"
+        )
         for user, password in accounts:
             shown = password or "(existing account)"
             self.stdout.write(f"{user.email}   {shown}")

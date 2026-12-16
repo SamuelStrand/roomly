@@ -93,7 +93,9 @@ def seed_completed(student: CustomUser, room: Space) -> Booking:
         purpose=PAST_PURPOSE[0],
         defaults={**purpose_fields(PAST_PURPOSE), **state},
     )
-    if not created:
+    if not created and any(
+        getattr(completed, name) != value for name, value in state.items()
+    ):
         for name, value in state.items():
             setattr(completed, name, value)
         completed.save(update_fields=(*state, "updated_at"))

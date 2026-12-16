@@ -13,19 +13,18 @@
 
 ### Read, write and list filters
 
-The table is the proposed Final contract for the five app owners. Entries marked
-“planned” are handoffs, so check the named card before publishing client examples.
+See the [endpoint table](../README.md#api) and [Postman collection](roomly.postman_collection.json).
 All paths in the table are relative to `/api/v1/`. List controls `page` and
 `page_size` are shared.
 
 | Model / collection                  | Write input                                                                                                                 | Read output                                                                                                                                                                                          | List filters                                                                                                                      | App owner          |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| CustomUser / `users/`               | `UserCreateSerializer` (password is write-only), `UserEditSerializer` for self and `AdminUserEditSerializer` for superusers | `UserProfileSerializer` for self/superuser; limited directory list uses `UserLookupSerializer` (`id`, `full_name`)                                                                                   | `search` on visible names; `role` and `is_active` for superusers only (proposed parameter names, confirm with Emil in FIN-USR-03) | Emil Kalimullin    |
-| Building / `buildings/`             | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language (planned, FIN-SPC-01)                                                                            | Arailym Kabykenova |
-| SpaceType / `space-types/`          | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language (planned, FIN-SPC-01)                                                                            | Arailym Kabykenova |
-| Equipment / `equipment/`            | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language (planned, FIN-SPC-01)                                                                            | Arailym Kabykenova |
+| CustomUser / `users/`               | `UserCreateSerializer` (password is write-only), `UserEditSerializer` for self and `AdminUserEditSerializer` for superusers | `UserProfileSerializer` for self/superuser; limited directory list uses `UserLookupSerializer` (`id`, `full_name`)                                                                                   | `name` on visible names, `role` and `is_active` for superusers only | Emil Kalimullin    |
+| Building / `buildings/`             | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language                                                                            | Arailym Kabykenova |
+| SpaceType / `space-types/`          | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language                                                                            | Arailym Kabykenova |
+| Equipment / `equipment/`            | `name_translations`                                                                                                         | `id`, localized `name`                                                                                                                                                                               | `name` in the displayed language                                                                            | Arailym Kabykenova |
 | Space / `spaces/`                   | `building`, `space_type`, `name_translations`, `number`, `floor`, `capacity`, `is_active`                                   | `id`, FK IDs, localized names, `number`, `floor`, `capacity`, `is_active`, equipment summary                                                                                                         | `building`, `space_type`, `min_capacity`, `equipment`; `is_active` for staff with room view rights                                | Arailym Kabykenova |
-| SpaceEquipment / `space-equipment/` | `space`, `equipment`                                                                                                        | `id`, `space`, `equipment`                                                                                                                                                                           | `space`, `equipment` (planned, FIN-SPC-02)                                                                                        | Arailym Kabykenova |
+| SpaceEquipment / `space-equipment/` | `space`, `equipment`                                                                                                        | `id`, `space`, `equipment`                                                                                                                                                                           | `space`, `equipment`                                                                                        | Arailym Kabykenova |
 | OpeningHours / `opening-hours/`     | `OpeningHoursWriteSerializer`: `space`, `weekday`, `opens_at`, `closes_at`                                                  | `OpeningHoursReadSerializer`: `id`, input fields and localized `weekday_label`                                                                                                                       | `space`, `weekday`                                                                                                                | Danaya Aliyeva     |
 | BlockedPeriod / `blocked-periods/`  | `space`, offset-aware `start_time` and `end_time`, `reason` | `id`, `space`, timestamps and localized `reason` | `space`, local calendar `date` | Danaya Aliyeva |
 | Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose`; applicant, status and review fields are assigned by the server | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`, localized `status_display` | `space`, `status` | Kuanysh Tilenshi |
@@ -37,8 +36,8 @@ domain service or `perform_create` / `perform_update`. Keep locks, model
 validation, and post-commit behavior in their current domain. Pass the saved
 instance to the read serializer with `context=self.get_serializer_context()`.
 Return its `.data` with 201 for create or 200 for update. Keep routes and
-existing read keys. Do not return passwords, password confirmation or
-`*_translations` inputs.
+existing read keys. Never return passwords or password confirmation. Room and catalog
+details include `name_translations`.
 
 Example with an English session and no existing hours for room 42 on Monday.
 The first JSON is the POST body and the second is the 201 response.
@@ -136,7 +135,11 @@ GET `/api/v1/auth/csrf/` to obtain a CSRF cookie and `csrf_token`. POST
 `/api/v1/auth/login/` with `email`, `password` and the `X-CSRFToken` header.
 Keep the session cookie and use the refreshed CSRF token for subsequent
 writes. POST `/api/v1/auth/logout/` ends the session. Separately issued
-JWTs retain their own expiration times.
+JWTs keep their own expiry after logout.
+
+POST `/api/v1/users/me/change-password/` with `current_password` and
+`new_password`. After a 204 response, sign in again. Old sessions, access
+tokens and refresh tokens no longer work.
 
 POST `/api/v1/auth/register/` accepts `email`, `full_name`, `password`, and
 `password_confirmation` from a guest. Obtain a CSRF token from
@@ -154,13 +157,32 @@ navigation. The API actions check permissions independently.
 | ------ | ---------------- |
 | GET    | 200              |
 | POST   | 201 for creation |
+| PUT    | 200 for hours and blocked periods |
 | PATCH  | 200              |
 | DELETE | 204              |
+
+Create actions return 201. Login and booking actions return 200.
+Logout and password changes return 204. Export, timetable email and
+digest requests return 202 when the queue accepts them.
+
+## Notifications
+
+POST `/api/v1/notifications/` with a booking ID and a message. The applicant
+receives the notice. If you send `recipient`, it must match the applicant.
+The API and Admin reject archived bookings. Only the recipient can read a
+notice or change `is_read`. When email is on, a worker also sends a copy.
+
+POST `/api/v1/notifications/digest/` asks for an email with unread notices.
+After an SMTP refusal, the same task ID can run again. If the connection
+breaks during delivery, the worker may not know if the server accepted
+the message. It keeps the claim for 24 hours to avoid a second email.
+A new request has a new ID. Digest and timetable email return 503 when
+email is off.
 
 ## Pagination
 
 - The default size is 20 items per page. Use `?page=2&page_size=5` to request another size.
-- A positive size over 100 is capped at 100. A missian or invalid size uses 20.
+- A positive size over 100 is capped at 100. A missing or invalid size uses 20.
 - The answer contains `count`, `next`, `previous` and `results`.
 - Sort by a stable key before counting and paging the visible, filtered rows.
 

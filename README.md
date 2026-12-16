@@ -46,6 +46,7 @@ Runtime dependencies are pinned in [requirements.txt](requirements.txt).
 roomly/
 |-- apps/
 |   |-- abstracts/
+|   |-- api/
 |   |-- users/
 |   |-- spaces/
 |   |-- bookings/
@@ -136,6 +137,114 @@ Open [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/) and sign in
 with the superuser's email and password. The project interface is under
 `/admin/`; no homepage is configured at `/`.
 
+## Local demo
+
+Use the [exam slides](docs/roomly-final-exam.pdf) with the steps below.
+
+Start [Redis](#local-postgresql-and-redis) and the [worker](#worker-and-beat-on-linux).
+After migrations, run `python manage.py seed_showcase` with local settings.
+Save the two passwords printed on the first run. Use `student@roomly.example`
+to book and `moderator@roomly.example` to review. The command prints the date
+for Room 461. Use that date in the app and in Postman. Times are local (UTC+5).
+
+| Time in Room 461 | What to show |
+| --- | --- |
+| Yesterday, 14:00–15:00 | One completed booking adds 1 to the seven-day usage count. |
+| Demo day, 10:00–11:00 | The moderator sees the student's pending request. |
+| 10:30–11:30 | A new request returns 400 `overlap`. |
+| 12:00–13:00 | A new request returns 400 `blocked` for maintenance. |
+| 11:00–12:00 | The hour is free. A new request returns 201. The moderator can approve it. |
+
+On an empty database the command creates 2 users, 3 buildings, 5 room types,
+4 equipment items, 8 rooms, 10 equipment links, 21 opening hours records,
+1 block, 2 bookings and 1 unread notice. The booking helper
+[`seed_bookings`](apps/bookings/fixtures.py) returns the pending booking for
+the notice key `seed-demo:notification:<booking_id>`.
+
+Run the command again after practice. It keeps passwords and read status.
+It resets group and direct permissions for both demo accounts. If the hour
+is busy, it looks for a free future weekday and moves the demo request
+and the block marked `Maintenance (demo)`. It keeps approved bookings
+and creates a new pending request if needed. The completed demo booking
+always uses yesterday’s date. Older blocks called `Maintenance` stay in
+place. Check the printed date again.
+
+## API
+
+Import the [Postman collection](docs/roomly.postman_collection.json).
+Use a local test database. Choose one request at a time. Some requests
+delete data or change a password.
+
+1. Set `base_url`, `email` and `password`. Send `POST auth/token/`.
+   Postman saves `X-Access-Token` and `X-Refresh-Token` from the headers.
+2. Send `GET users/me/` with `Authorization: Bearer {{access}}`.
+   After 15 minutes, send `POST auth/token/refresh/` with `{"refresh":"{{refresh}}"}`.
+   The refresh token lasts one day. Sign in again after a password change.
+3. Set `day` to the printed date (YYYY-MM-DD). Use IDs from list responses.
+   Set `space_id` to the ID of Room 461 for the booking demo. To add
+   opening hours, use a room with no hours for that weekday. Use a new
+   email and password for new accounts. Clear passwords and tokens
+   before you share a copy.
+
+For sessions, send `GET auth/csrf/` first. The collection saves the CSRF token
+for login, registration and logout. Other requests use Bearer by default.
+To test a session, choose **No Auth** on the request and keep the cookies.
+For writes, add `X-CSRFToken: {{csrf}}`. See the [API contract](docs/api-contract.md)
+for filters and access rules.
+
+The API has 80 operations on 47 paths under `/api/v1/`. The table lists
+application methods. It skips HEAD and OPTIONS.
+
+| Path | Methods |
+| --- | --- |
+| `auth/csrf/` | GET |
+| `auth/register/` | POST |
+| `auth/login/` | POST |
+| `auth/logout/` | POST |
+| `auth/token/` | POST |
+| `auth/token/refresh/` | POST |
+| `schedules/rooms/{space_id}/timetable/` | GET |
+| `schedules/rooms/{space_id}/timetable/email/` | POST |
+| `example/` | GET |
+| `example/validate/` | POST |
+| `opening-hours/` | GET, POST |
+| `opening-hours/{id}/` | GET, PUT, PATCH, DELETE |
+| `blocked-periods/` | GET, POST |
+| `blocked-periods/{id}/` | GET, PUT, PATCH, DELETE |
+| `users/` | GET, POST |
+| `users/me/capabilities/` | GET |
+| `users/me/language/` | PATCH |
+| `users/me/change-password/` | POST |
+| `users/me/` | GET, PATCH |
+| `users/{id}/` | GET, PATCH, DELETE |
+| `notifications/` | GET, POST |
+| `notifications/digest/` | POST |
+| `notifications/mark-all-read/` | POST |
+| `notifications/unread-count/` | GET |
+| `notifications/{id}/` | GET, PATCH, DELETE |
+| `bookings/` | GET, POST |
+| `bookings/availability/` | GET |
+| `bookings/{id}/` | GET, PATCH, DELETE |
+| `bookings/{id}/approve/` | POST |
+| `bookings/{id}/cancel/` | POST |
+| `bookings/{id}/complete/` | POST |
+| `bookings/{id}/reject/` | POST |
+| `buildings/` | GET, POST |
+| `buildings/{id}/` | GET, PATCH, DELETE |
+| `space-types/` | GET, POST |
+| `space-types/{id}/` | GET, PATCH, DELETE |
+| `equipment/` | GET, POST |
+| `equipment/{id}/` | GET, PATCH, DELETE |
+| `spaces/exports/` | POST |
+| `spaces/exports/{id}/` | GET |
+| `spaces/exports/{id}/download/` | GET |
+| `spaces/` | GET, POST |
+| `spaces/catalog/` | GET |
+| `spaces/usage-summary/` | GET |
+| `spaces/{id}/` | GET, PATCH, DELETE |
+| `space-equipment/` | GET, POST |
+| `space-equipment/{id}/` | GET, PATCH, DELETE |
+
 ## Environment configuration
 
 [settings/base.py](settings/base.py) contains shared Django and Unfold settings.
@@ -172,8 +281,8 @@ The Redis URLs use the configured host and port with database 0 for cache,
 `:cache`, `:rate`, and `:broker:` to the base prefix. The default cache TTL is
 300 seconds.
 
-Planned cache TTLs are one hour for user language preferences and ten minutes
-for the room catalog. The planned room usage summary also needs a bounded TTL.
+Redis keeps the account language for one hour, the room catalog for ten
+minutes, timetables for five minutes and the usage summary for 48 hours.
 
 ### Local PostgreSQL and Redis
 
@@ -358,13 +467,15 @@ and interval can be changed only while the booking is pending.
 
 ### Create a notification
 
-Open **Notifications**, select a booking and its applicant as the recipient,
-enter a message, and save. New notifications are unread. Existing message text
-and relations are read-only; staff with change permission can edit read status
-or use **Mark selected unread notification as read**.
+Open **Notifications**, choose a booking, enter a message and save.
+Roomly selects the applicant. An archived booking cannot receive a new
+manual notice. Staff with change permission can mark a notice as read.
 
-Notifications can be created manually in Admin. Booking changes also create
-them automatically, see [Booking notices](#booking-notices). No email is sent.
+[Booking notices](#booking-notices) also appear in the inbox. When email
+is on, the worker sends a copy after the database saves the notice.
+Local settings print mail in the worker terminal. Set `ROOMLY_EMAIL_ENABLED=false`
+locally to turn it off. Production uses email only with a Resend key.
+The demo command adds its sample notice without email.
 
 ## Booking and schedule rules
 
