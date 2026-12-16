@@ -45,7 +45,13 @@ def queue_notice(booking: Booking, event: str) -> None:
     event_key = f"booking-{event}:{booking.pk}"
     snapshot = {
         "status": "pending" if event == "submitted" else event,
+        # "room" stays a string for workers that still run the old code.
         "room": str(booking.space),
+        "room_names": {
+            language: f"{booking.space.number} "
+            + get_translated_value(booking.space, "name", language)
+            for language in get_language_codes()
+        },
         "start": booking.start_time.isoformat(),
         "end": booking.end_time.isoformat(),
         **{
