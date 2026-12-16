@@ -286,7 +286,14 @@ class BookingArchiveTest(BookingApiFixture, APITestCase):
 
     def test_manager_archives_started(self) -> None:
         booking = self.stored(status=Booking.Status.APPROVED, past=True)
-        self.client.force_login(self.manager)
+        self.client.force_login(
+            self.account(
+                "archivist@example.com",
+                "view_booking",
+                "change_booking",
+                "delete_booking",
+            )
+        )
 
         response = self.client.delete(detail_url(booking))
 

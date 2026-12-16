@@ -82,11 +82,11 @@ def update_booking(booking: Booking, data: dict[str, Any]) -> Booking:
 
 
 def check_can_cancel(booking: Booking, user: CustomUser) -> None:
-    """After the start only a manager may cancel an active booking."""
+    """After the start only a manager may cancel, and not their own booking."""
     if (
         booking.status in Booking.ACTIVE_STATUSES
         and booking.start_time <= timezone.now()
-        and not is_manager(user)
+        and not (is_manager(user) and booking.user_id != user.pk)
     ):
         raise PermissionDenied(
             _("Only staff can cancel a booking that has already started."),
@@ -94,9 +94,23 @@ def check_can_cancel(booking: Booking, user: CustomUser) -> None:
         )
 
 
+def check_can_archive(booking: Booking, user: CustomUser) -> None:
+    """Another person's booking needs delete_booking, and change if it cancels."""
+    if booking.user_id != user.pk:
+        allowed = (
+            user.is_staff
+            and can_view_all(user)
+            and user.has_perm("bookings.delete_booking")
+            and (booking.status not in Booking.ACTIVE_STATUSES or is_manager(user))
+        )
+        if not allowed:
+            raise PermissionDenied()
+    check_can_cancel(booking, user)
+
+
 def archive_booking(booking: Booking, user: CustomUser) -> None:
     """Cancel an active booking and hide it, in one write."""
-    check_can_cancel(booking, user)
+    check_can_archive(booking, user)
     cancels = booking.status in Booking.ACTIVE_STATUSES
     if cancels:
         booking.status = Booking.Status.CANCELLED

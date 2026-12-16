@@ -4,7 +4,7 @@ from rest_framework.request import Request
 from rest_framework.views import APIView
 
 from apps.bookings.models import Booking
-from apps.bookings.services import is_manager
+from apps.bookings.services import check_can_archive, is_manager
 
 MANAGER_ACTIONS = ("approve", "reject", "complete")
 
@@ -27,6 +27,9 @@ class BookingPermission(IsAuthenticated):
     ) -> bool:
         if view.action in MANAGER_ACTIONS:
             return is_manager(request.user)
+        if view.action == "destroy":
+            check_can_archive(obj, request.user)
+            return True
         return (
             request.method in SAFE_METHODS
             or obj.user_id == request.user.pk
