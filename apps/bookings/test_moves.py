@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import nullcontext
-from datetime import timedelta
+from datetime import time, timedelta
 from threading import Event
 from unittest import skipUnless
 from unittest.mock import patch
@@ -13,11 +13,12 @@ from rest_framework.test import APIClient, APITestCase, APITransactionTestCase
 
 from apps.bookings.models import Booking
 from apps.bookings.services import update_booking
-from apps.bookings.test_actions import ActionFixture
+from apps.bookings.test_actions import AVAILABILITY_URL, REASON, ActionFixture
 from apps.bookings.test_api import detail_url
 from apps.bookings.test_rules import RulesFixture
 from apps.bookings.tests import ThreadMixin
 from apps.notifications.models import Notification
+from apps.schedules.models import BlockedPeriod, OpeningHours
 from apps.spaces.models import Space
 
 
@@ -270,3 +271,156 @@ class AdminMoveRuleTest(ClockFixture, RulesFixture, APITestCase):
     def deactivate(self) -> None:
         self.owner.is_active = False
         self.owner.save()
+
+
+class MoveRecheckTest(ClockFixture, APITestCase):
+    """Slot checks and events around a move requested before the start."""
+
+    def availability(self, hour: int) -> dict[str, object]:
+        response = self.client.get(
+            AVAILABILITY_URL,
+            {
+                "space": self.room.pk,
+                "start": self.at(hour).isoformat(),
+                "end": self.at(hour + 1).isoformat(),
+            },
+        )
+        return response.json()
+
+    def test_move_onto_another_booking(self) -> None:
+        self.stored(15, user=self.other)
+
+        self.assert_refused(self.move, 400, "overlap")
+
+    def test_move_outside_opening_hours(self) -> None:
+        self.assert_refused(lambda: self.move(21), 400, "closed_hours")
+
+    def test_move_into_a_blocked_period(self) -> None:
+        BlockedPeriod.objects.create(
+            space=self.room,
+            start_time=self.at(15),
+            end_time=self.at(16),
+            reason="Repair",
+        )
+
+        self.assert_refused(self.move, 400, "blocked")
+
+    def test_move_next_to_another_booking(self) -> None:
+        self.stored(15, user=self.other)
+
+        response = self.move(16)
+
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_move_over_its_own_slot(self) -> None:
+        response = self.send(
+            data={
+                "start_time": (self.at(11) + timedelta(minutes=30)).isoformat(),
+                "end_time": (self.at(12) + timedelta(minutes=30)).isoformat(),
+            }
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_original_slot_is_still_held_after_a_refused_move(self) -> None:
+        BlockedPeriod.objects.create(
+            space=self.room,
+            start_time=self.at(15),
+            end_time=self.at(16),
+            reason="Repair",
+        )
+        taken = {"available": False, "reasons": ["overlap"]}
+        self.assertEqual(self.availability(11), taken)
+
+        self.assert_refused(self.move, 400, "blocked")
+
+        self.assertEqual(self.availability(11), taken)
+        self.assertEqual(self.availability(16), {"available": True, "reasons": []})
+
+    def test_inactive_applicant_can_still_be_closed_out(self) -> None:
+        self.owner.is_active = False
+        self.owner.save()
+        rejected = self.stored(13)
+        cases = (
+            ("cancel/", self.request_, {}),
+            ("reject/", rejected, {"rejection_reason_translations": REASON}),
+        )
+
+        for suffix, booking, data in cases:
+            with self.subTest(action=suffix):
+                self.decision.reset_mock()
+                with self.captureOnCommitCallbacks() as callbacks:
+                    response = self.send(
+                        "post", suffix, data, user=self.manager, booking=booking
+                    )
+                self.assertEqual(response.status_code, 200, response.content)
+                self.decision.assert_not_called()
+                for callback in callbacks:
+                    callback()
+                self.decision.assert_called_once()
+
+
+@skipUnless(connection.vendor == "postgresql", "SQLite ignores row locks")
+class ConcurrentMoveTest(ThreadMixin, ClockFixture, APITransactionTestCase):
+
+    def test_two_moves_into_one_slot(self) -> None:
+        """From rooms A and B into room C, so only the target lock is shared."""
+        third = Space.objects.create(
+            building=self.room.building,
+            space_type=self.room.space_type,
+            name="Room",
+            number="103",
+            floor=1,
+            capacity=10,
+        )
+        OpeningHours.objects.create(
+            space=third,
+            weekday=self.day.weekday(),
+            opens_at=time(8),
+            closes_at=time(20),
+        )
+        first = self.request_
+        second = self.stored(13, user=self.other)
+        Booking.objects.filter(pk=second.pk).update(space=self.other_room)
+        second.refresh_from_db()
+        data = {
+            "space": third.pk,
+            "start_time": self.at(15).isoformat(),
+            "end_time": self.at(16).isoformat(),
+        }
+        saved, release = Event(), Event()
+        responses: dict[int, object] = {}
+        errors: list = []
+        original = Booking.save
+
+        def save(booking: Booking, *args: object, **kwargs: object) -> None:
+            original(booking, *args, **kwargs)
+            if booking.pk == first.pk:
+                saved.set()
+                release.wait(10)
+
+        def moving(booking: Booking, user: object) -> Callable[[], None]:
+            def work() -> None:
+                responses[booking.pk] = self.send(
+                    data=data, user=user, booking=booking
+                )
+
+            return work
+
+        with patch.object(Booking, "save", save):
+            holder = self.in_thread(moving(first, self.owner), errors)
+            self.assertTrue(saved.wait(10), errors)
+            contender = self.in_thread(moving(second, self.other), errors)
+            contender.join(0.5)
+            blocked = contender.is_alive()
+            release.set()
+            holder.join(10)
+            contender.join(10)
+
+        self.assertTrue(blocked, "the second move did not wait for the target room")
+        self.assertEqual(errors, [])
+        self.assertEqual(responses[first.pk].status_code, 200)
+        self.assertEqual(responses[second.pk].status_code, 400)
+        self.assertEqual(self.codes(responses[second.pk]), {"overlap"})
+        self.assertEqual(Booking.objects.get(space=third).pk, first.pk)
+        self.assertEqual(Booking.objects.get(pk=second.pk).space, self.other_room)
