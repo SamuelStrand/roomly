@@ -68,6 +68,9 @@ msgstr "Помещение закрыто в это время."
 msgid "The room is blocked during this interval."
 msgstr "Помещение заблокировано в это время."
 
+msgid "Only staff can move a booking request that has already started."
+msgstr "Начавшуюся заявку на бронирование может перенести только сотрудник."
+
 msgid "Only staff can cancel a booking that has already started."
 msgstr "Начавшееся бронирование может отменить только сотрудник."
 

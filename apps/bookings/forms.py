@@ -5,7 +5,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.abstracts.translations import TranslatedFieldsFormMixin
 from apps.bookings.models import Booking
-from apps.bookings.services import check_can_cancel
+from apps.bookings.services import check_can_cancel, check_can_move
 from apps.spaces.locking import SpaceLockForm
 
 
@@ -37,16 +37,22 @@ class BookingAdminForm(TranslatedFieldsFormMixin, SpaceLockForm):
 
     def clean(self) -> dict[str, Any]:
         cleaned_data = super().clean()
-        # The instance still holds the stored values: _post_clean runs later.
-        if (
-            not self.instance._state.adding
-            and cleaned_data.get("status") == Booking.Status.CANCELLED
-        ):
+        if self.instance._state.adding:
+            return cleaned_data
+        # super() took the locks, so this is the row the write replaces.
+        stored = Booking.objects.get(pk=self.instance.pk)
+        if cleaned_data.get("status") == Booking.Status.CANCELLED:
             try:
-                check_can_cancel(self.instance, self.user)
+                check_can_cancel(stored, self.user)
             except PermissionDenied as error:
                 self.add_error(
                     "status",
                     ValidationError(str(error.detail), code="cancel_after_start"),
                 )
+        try:
+            check_can_move(stored, cleaned_data, self.user)
+        except PermissionDenied as error:
+            raise ValidationError(
+                str(error.detail), code="move_after_start"
+            ) from error
         return cleaned_data

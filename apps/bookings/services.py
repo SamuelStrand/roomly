@@ -80,10 +80,42 @@ def create_booking(user: CustomUser, data: dict[str, Any]) -> Booking:
     return booking
 
 
-def update_booking(booking: Booking, data: dict[str, Any]) -> Booking:
-    for name, value in data.items():
-        setattr(booking, name, value)
-    save_with_locks(booking)
+def check_can_move(
+    booking: Booking, data: dict[str, Any], user: CustomUser
+) -> None:
+    """
+    After the original start only a manager may move someone's request.
+
+    booking holds the stored values, read under the lock; data holds the new
+    ones. A missing or empty value is not a change.
+    """
+    space = data.get("space")
+    moved = (space is not None and space.pk != booking.space_id) or any(
+        data.get(name) not in (None, getattr(booking, name))
+        for name in ("start_time", "end_time")
+    )
+    if (
+        moved
+        and booking.status == Booking.Status.PENDING
+        and booking.start_time <= timezone.now()
+        and not (is_manager(user) and booking.user_id != user.pk)
+    ):
+        raise PermissionDenied(
+            _("Only staff can move a booking request that has already started."),
+            code="move_after_start",
+        )
+
+
+def update_booking(
+    booking: Booking, data: dict[str, Any], user: CustomUser
+) -> Booking:
+    def change() -> None:
+        check_can_move(booking, data, user)
+        for name, value in data.items():
+            setattr(booking, name, value)
+
+    space = data.get("space")
+    save_with_locks(booking, change, space.pk if space else None)
     return booking
 
 
@@ -116,13 +148,18 @@ def check_can_archive(booking: Booking, user: CustomUser) -> None:
 
 def archive_booking(booking: Booking, user: CustomUser) -> None:
     """Cancel an active booking and hide it, in one write."""
-    check_can_archive(booking, user)
-    cancels = booking.status in Booking.ACTIVE_STATUSES
-    if cancels:
-        booking.status = Booking.Status.CANCELLED
-    booking.deleted_at = timezone.now()
+    cancels = False
+
+    def change() -> None:
+        nonlocal cancels
+        check_can_archive(booking, user)
+        cancels = booking.status in Booking.ACTIVE_STATUSES
+        if cancels:
+            booking.status = Booking.Status.CANCELLED
+        booking.deleted_at = timezone.now()
+
     with transaction.atomic():
-        save_with_locks(booking)
+        save_with_locks(booking, change)
         if cancels:
             queue_notice(booking, "cancelled")
 
@@ -134,29 +171,32 @@ def change_status(
     reason: dict[str, str] | None = None,
 ) -> Booking:
     """Approve, reject, cancel or complete through the shared write path."""
-    if new_status not in Booking.ALLOWED_TRANSITIONS.get(booking.status, ()):
-        raise ValidationError(
-            Booking.TRANSITION_MESSAGE,
-            code="forbidden_transition",
-            params={
-                "old": Booking.Status(booking.status).label,
-                "new": Booking.Status(new_status).label,
-            },
-        )
-    if new_status == Booking.Status.CANCELLED:
-        check_can_cancel(booking, user)
-    booking.status = new_status
-    if new_status in (Booking.Status.APPROVED, Booking.Status.REJECTED):
-        booking.reviewed_by = user
-        booking.reviewed_at = timezone.now()
-    for language, text in (reason or {}).items():
-        setattr(
-            booking,
-            get_translation_field_name("rejection_reason", language),
-            text,
-        )
+
+    def change() -> None:
+        if new_status not in Booking.ALLOWED_TRANSITIONS.get(booking.status, ()):
+            raise ValidationError(
+                Booking.TRANSITION_MESSAGE,
+                code="forbidden_transition",
+                params={
+                    "old": Booking.Status(booking.status).label,
+                    "new": Booking.Status(new_status).label,
+                },
+            )
+        if new_status == Booking.Status.CANCELLED:
+            check_can_cancel(booking, user)
+        booking.status = new_status
+        if new_status in (Booking.Status.APPROVED, Booking.Status.REJECTED):
+            booking.reviewed_by = user
+            booking.reviewed_at = timezone.now()
+        for language, text in (reason or {}).items():
+            setattr(
+                booking,
+                get_translation_field_name("rejection_reason", language),
+                text,
+            )
+
     with transaction.atomic():
-        save_with_locks(booking)
+        save_with_locks(booking, change)
         if new_status != Booking.Status.COMPLETED:
             queue_notice(booking, str(new_status))
     return booking

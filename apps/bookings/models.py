@@ -223,28 +223,29 @@ class Booking(AbstractBaseModel):
             saved.start_time,
             saved.end_time,
         )
+        room_changed = not is_new and self.space_id != saved.space_id
+        moved = rescheduled or room_changed
         approving = (
             not is_new
             and self.status == self.Status.APPROVED
             and saved.status != self.Status.APPROVED
         )
         if (
-            (is_new or rescheduled or approving)
+            (is_new or moved or approving)
             and self.start_time is not None
             and self.start_time <= now
         ):
             fail(_("Start time must be in the future."), "start_in_past")
 
         if (
-            (is_new or rescheduled or approving)
+            (is_new or moved or approving)
             and self.user_id
             and not self.user.is_active
         ):
             fail(_("The applicant's account is not active."), "inactive_user")
 
-        room_changed = not is_new and self.space_id != saved.space_id
         if (
-            (is_new or rescheduled or room_changed or approving)
+            (is_new or moved or approving)
             and self.space_id
             and not Space.objects.filter(pk=self.space_id, is_active=True).exists()
         ):

@@ -259,6 +259,11 @@ python manage.py test apps.api
 - An employee's own booking follows the owner rules for cancel and DELETE,
   whatever their permissions, in the API and in Admin. `approve`, `reject` and
   `complete` still need only `change_booking`, including on their own request.
+- Changing the room, the start or the end is a move. From the original start on,
+  only a manager may move someone else's pending request (`move_after_start`,
+  403). A move still needs a future start, an active applicant and an active room.
+- Permissions that depend on the time are checked after the room lock is taken:
+  a move, cancel or DELETE that waited across the start is refused.
 - Rule errors return 400 with a stable code: `time_order`, `start_in_past`,
   `multi_day`, `closed_hours`, `blocked`, `overlap`, `inactive_space`,
   `inactive_user`, `details_locked`, `stale`.
