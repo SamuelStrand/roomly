@@ -81,7 +81,10 @@ def deliver_account_email(
     try:
         with translation.override(language):
             sent = send_roomly_email(
-                str(subject), body, user.email, path=path,
+                str(subject),
+                body,
+                user.email,
+                path=path,
                 connection=get_connection(timeout=EMAIL_TIMEOUT),
             )
         if sent != 1:

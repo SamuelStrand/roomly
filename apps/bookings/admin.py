@@ -14,7 +14,6 @@ from apps.bookings.services import queue_notice
 
 @register(Booking)
 class BookingAdmin(ModelAdmin):
-
     REQUEST_FIELDS = ("user", "space", "purpose", "start_time", "end_time")
     DETAIL_FIELDS = ("space", "purpose", "start_time", "end_time")
     MODERATION_FIELDS = (
@@ -118,10 +117,7 @@ class BookingAdmin(ModelAdmin):
         # Admin's transaction is still open, so these publish after commit.
         if not change:
             queue_notice(obj, "submitted")
-        elif (
-            "status" in form.changed_data
-            and obj.status != Booking.Status.COMPLETED
-        ):
+        elif "status" in form.changed_data and obj.status != Booking.Status.COMPLETED:
             queue_notice(obj, obj.status)
 
     def has_delete_permission(

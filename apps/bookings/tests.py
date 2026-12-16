@@ -133,7 +133,6 @@ class RoomFixture:
 
 
 class SaveWithLocksTest(RoomFixture, TestCase):
-
     def test_overlap_is_rejected(self) -> None:
         save_with_locks(self.booking())
 
@@ -225,7 +224,6 @@ class AdminWriteTest(RoomFixture, TestCase):
 
 
 class ThreadMixin:
-
     def in_thread(self, work: Callable[[], None], errors: list) -> Thread:
         def run() -> None:
             try:
@@ -242,7 +240,6 @@ class ThreadMixin:
 
 @skipUnless(connection.vendor == "postgresql", "SQLite ignores row locks")
 class ConcurrentWriteTest(ThreadMixin, RoomFixture, TransactionTestCase):
-
     def race(self, first: object, second: Callable[[], None]) -> list:
         """Run second while first is saved but not yet committed."""
         saved, release = Event(), Event()
@@ -355,9 +352,7 @@ class ConcurrentWriteTest(ThreadMixin, RoomFixture, TransactionTestCase):
             def move(pk: int, gate: Barrier = start) -> None:
                 booking = Booking.objects.get(pk=pk)
                 booking.space = (
-                    self.other_room
-                    if booking.space_id == self.room.pk
-                    else self.room
+                    self.other_room if booking.space_id == self.room.pk else self.room
                 )
                 gate.wait()
                 save_with_locks(booking)

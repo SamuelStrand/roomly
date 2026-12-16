@@ -93,7 +93,9 @@ class SnapshotTest(EventFixture, APITestCase):
         reason = REASON["ru"]
 
         snapshot = self.renamed_while_waiting(
-            lambda: self.admin_change(booking, 10, status="rejected", rejection_reason=reason)
+            lambda: self.admin_change(
+                booking, 10, status="rejected", rejection_reason=reason
+            )
         )
 
         self.assertEqual(snapshot["rejection_reason"], dict.fromkeys(REASON, reason))
@@ -200,9 +202,15 @@ class AdminLanguageTest(EventFixture, APITestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.admin.post(
                     reverse("admin:bookings_booking_change", args=[booking.pk]),
-                    {**self.admin_data(hour), **data, "status": "approved",
-                     "rejection_reason": "", "rejection_reason_ru": "",
-                     "rejection_reason_kk": "", button: "1"},
+                    {
+                        **self.admin_data(hour),
+                        **data,
+                        "status": "approved",
+                        "rejection_reason": "",
+                        "rejection_reason_ru": "",
+                        "rejection_reason_kk": "",
+                        button: "1",
+                    },
                 )
             self.assertEqual(response.status_code, 302)
             message = str(list(get_messages(response.wsgi_request))[-1])
@@ -214,7 +222,11 @@ class AdminLanguageTest(EventFixture, APITestCase):
 class DelayedWorkerTest(EventFixture, APITestCase):
     """The room is renamed between the commit and the worker."""
 
-    ROOMS: ClassVar[dict[str, str]] = {"en": "461 Lab", "ru": "461 Лаборатория", "kk": "461 Зертхана"}
+    ROOMS: ClassVar[dict[str, str]] = {
+        "en": "461 Lab",
+        "ru": "461 Лаборатория",
+        "kk": "461 Зертхана",
+    }
     DECISIONS: ClassVar[dict[str, dict[str, str]]] = {
         "approved": {"en": "approved", "ru": "одобрено", "kk": "мақұлданды"},
         "rejected": {"en": "rejected", "ru": "отклонено", "kk": "қабылданбады"},
@@ -281,9 +293,7 @@ class ReplayAndFailureTest(EventFixture, APITestCase):
     def test_failed_admin_rejection(self) -> None:
         booking = self.stored(10)
 
-        queued = self.queued(
-            lambda: self.admin_change(booking, 10, status="rejected")
-        )
+        queued = self.queued(lambda: self.admin_change(booking, 10, status="rejected"))
 
         self.assertEqual(queued, [])
         self.assertIn("rejection_reason_required", self.form_codes(self.response))

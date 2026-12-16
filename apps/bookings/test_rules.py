@@ -30,7 +30,6 @@ Status = Booking.Status
 
 
 class RulesFixture(BookingApiFixture):
-
     def setUp(self) -> None:
         super().setUp()
         self.admin = Client()
@@ -89,7 +88,6 @@ class RulesFixture(BookingApiFixture):
 
 
 class RuleMatrixTest(RulesFixture, APITestCase):
-
     def test_rejections_match(self) -> None:
         self.stored(10, Status.APPROVED)
         BlockedPeriod.objects.create(
@@ -166,7 +164,6 @@ class RuleMatrixTest(RulesFixture, APITestCase):
 
 
 class TranslationTest(RulesFixture, APITestCase):
-
     def speak(self, language: str) -> None:
         for user in (self.owner, self.manager, self.user):
             user.preferred_language = language
@@ -213,15 +210,11 @@ class TranslationTest(RulesFixture, APITestCase):
             "forbidden_transition": post(
                 self.manager, f"{detail_url(approved)}approve/", {}
             ),
-            "not_ended": post(
-                self.manager, f"{detail_url(approved)}complete/", {}
-            ),
+            "not_ended": post(self.manager, f"{detail_url(approved)}complete/", {}),
             "move_after_start": patch_(
                 detail_url(self.started_pending), {"space": self.other_room.pk}
             ),
-            "cancel_after_start": post(
-                self.owner, f"{detail_url(started)}cancel/", {}
-            ),
+            "cancel_after_start": post(self.owner, f"{detail_url(started)}cancel/", {}),
         }
         self.assertIsNotNone(pending)
         found = {}
@@ -309,13 +302,9 @@ class EntryPointRaceTest(ThreadMixin, RulesFixture, APITransactionTestCase):
             release.wait(10)
 
         with patch(pause_at, pause):
-            holder = self.in_thread(
-                lambda: results.update(first=first()), errors
-            )
+            holder = self.in_thread(lambda: results.update(first=first()), errors)
             self.assertTrue(saved.wait(10), errors)
-            contender = self.in_thread(
-                lambda: results.update(second=second()), errors
-            )
+            contender = self.in_thread(lambda: results.update(second=second()), errors)
             contender.join(0.5)
             blocked = contender.is_alive()
             release.set()

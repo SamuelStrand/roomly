@@ -27,12 +27,10 @@ from apps.spaces.models import Space
 
 
 class Booking(AbstractBaseModel):
-
     PURPOSE_MAX_LENGTH = 255
     STATUS_MAX_LENGTH = 20
 
     class Status(TextChoices):
-
         PENDING = "pending", _("Pending")
         APPROVED = "approved", _("Approved")
         REJECTED = "rejected", _("Rejected")
@@ -207,10 +205,7 @@ class Booking(AbstractBaseModel):
                             "new": self.Status(self.status).label,
                         },
                     )
-                elif (
-                    self.status == self.Status.COMPLETED
-                    and saved.end_time > now
-                ):
+                elif self.status == self.Status.COMPLETED and saved.end_time > now:
                     fail(
                         _("A booking can be completed only after it has ended."),
                         "not_ended",
@@ -243,11 +238,7 @@ class Booking(AbstractBaseModel):
         ):
             fail(_("Start time must be in the future."), "start_in_past")
 
-        if (
-            (is_new or moved or approving)
-            and self.user_id
-            and not self.user.is_active
-        ):
+        if (is_new or moved or approving) and self.user_id and not self.user.is_active:
             fail(_("The applicant's account is not active."), "inactive_user")
 
         if (

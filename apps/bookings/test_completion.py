@@ -14,7 +14,6 @@ Status = Booking.Status
 
 
 class CompleteEndedBookingsTest(BookingApiFixture, TestCase):
-
     def run_task(self, **kwargs: int) -> dict[str, int]:
         """Run with the clock at 15:00 of the test day."""
         with patch("django.utils.timezone.now", return_value=self.at(15)):
@@ -101,9 +100,7 @@ class CompleteEndedBookingsTest(BookingApiFixture, TestCase):
                 with patch("apps.bookings.tasks.lock_for_write", locked):
                     counts = self.run_task()
 
-                self.assertEqual(
-                    counts, {"selected": 1, "updated": 0, "skipped": 1}
-                )
+                self.assertEqual(counts, {"selected": 1, "updated": 0, "skipped": 1})
                 self.assertEqual(self.statuses(booking), [expected])
                 booking.delete()  # archive it, so the next case selects one row
 
