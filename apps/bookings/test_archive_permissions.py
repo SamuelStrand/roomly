@@ -1,6 +1,7 @@
 """FIN-BKG-02: who may archive, cancel and moderate which booking."""
 
 from django.contrib.auth.models import AnonymousUser
+from django.urls import reverse
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIRequestFactory, APITestCase
 
@@ -131,3 +132,22 @@ class ArchivePermissionTest(NoticeFixture, APITestCase):
         self.assertFalse(allowed(AnonymousUser()))
         self.owner.is_active = False
         self.assertFalse(allowed(self.owner))
+
+    def test_admin_cancel_of_own_started_is_a_form_error(self) -> None:
+        for owner, expected in ((self.user, 200), (self.owner, 302)):
+            with self.subTest(owner=owner.email):
+                booking = self.stored(status=S.APPROVED, user=owner, past=True)
+                before = self.snapshot(booking)
+                self.client.force_login(self.user)
+                response = self.client.post(
+                    reverse("admin:bookings_booking_change", args=[booking.pk]),
+                    {"status": "cancelled"},
+                )
+                self.assertEqual(response.status_code, expected)
+                if expected == 200:
+                    errors = response.context["adminform"].form.errors.as_data()
+                    self.assertEqual(
+                        [e.code for e in errors["status"]], ["cancel_after_start"]
+                    )
+                    self.assertEqual(self.snapshot(booking), before)
+                Booking.objects.filter(pk=booking.pk)._raw_delete("default")
