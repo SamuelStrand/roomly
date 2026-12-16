@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from django.core.cache import cache
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 
 from apps.abstracts.translations import get_translated_value
 from apps.spaces.filters import filter_rooms
@@ -83,7 +84,7 @@ def build_inventory_csv(filters: dict[str, Any]) -> str:
             _("Type"),
             _("Floor"),
             _("Capacity"),
-            _("Active"),
+            pgettext("room export", "Active"),
             _("Equipment"),
         )
     )

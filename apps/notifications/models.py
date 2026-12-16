@@ -10,8 +10,8 @@ from django.db.models import (
     TextChoices,
     TextField,
 )
+from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 
 from apps.abstracts.models import AbstractBaseModel
 
@@ -105,9 +105,7 @@ class Notification(AbstractBaseModel):
         errors: dict[str, ValidationError] = {}
 
         if not (self.message or "").strip():
-            errors["message"] = ValidationError(
-                _("Message need to be filled."), code="blank"
-            )
+            errors["message"] = ValidationError(_("Enter a message."), code="blank")
 
         if self.recipient_id is not None and self.booking_id is not None:
             try:
@@ -117,7 +115,7 @@ class Notification(AbstractBaseModel):
 
             if booking_user_id is not None and self.recipient_id != booking_user_id:
                 errors["recipient"] = ValidationError(
-                    _("Recipient should match booking creator"),
+                    _("The recipient must be the person who made the booking."),
                     code="invalid_recipient",
                 )
 
@@ -126,4 +124,4 @@ class Notification(AbstractBaseModel):
 
     def __str__(self) -> str:
         """Readable value."""
-        return f"Notification #{self.pk}"
+        return gettext("Notification #%(id)s") % {"id": self.pk}

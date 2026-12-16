@@ -1,7 +1,10 @@
 import os
 from datetime import timedelta
 
+from django.apps import apps
+from django.http import HttpRequest
 from django.urls import reverse_lazy
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from settings.beat import BEAT_SCHEDULE
@@ -177,8 +180,28 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
+def sidebar_item(title: Promise, icon: str, model: str) -> dict[str, object]:
+    """Show a link only if the user can open the model list."""
+
+    def can_view(request: HttpRequest) -> bool:
+        from django.contrib import admin
+
+        model_admin = admin.site.get_model_admin(apps.get_model(model))
+        return model_admin.has_module_permission(
+            request
+        ) and model_admin.has_view_permission(request)
+
+    name = model.lower().replace(".", "_")
+    return {
+        "title": title,
+        "icon": icon,
+        "link": reverse_lazy(f"admin:{name}_changelist"),
+        "permission": can_view,
+    }
+
+
 UNFOLD = {
-    "SITE_TITLE": "Roomly Admin",
+    "SITE_TITLE": _("Roomly Admin"),
     "SITE_HEADER": "Roomly",
     "SITE_SUBHEADER": _("Room booking administration"),
     "SITE_SYMBOL": "meeting_room",
@@ -206,17 +229,17 @@ UNFOLD = {
         "show_all_applications": True,
         "navigation": [
             {
-                "title": _("Roomly"),
+                "title": "Roomly",
                 "items": [
                     {
-                        "title": _("Overview"),
-                        "icon": "home",
+                        "title": _("Dashboard"),
+                        "icon": "dashboard",
                         "link": reverse_lazy("admin:index"),
                     },
                 ],
             },
             {
-                "title": _("Administration"),
+                "title": _("Users and Groups"),
                 "separator": True,
                 "items": [
                     {
@@ -233,6 +256,42 @@ UNFOLD = {
                         "link": reverse_lazy("admin:auth_group_changelist"),
                         "permission": "apps.users.admin.can_view_groups",
                     },
+                ],
+            },
+            {
+                "title": _("Spaces"),
+                "items": [
+                    sidebar_item(_("Buildings"), "apartment", "spaces.Building"),
+                    sidebar_item(_("Space types"), "category", "spaces.SpaceType"),
+                    sidebar_item(_("Equipment"), "devices", "spaces.Equipment"),
+                    sidebar_item(_("Spaces"), "meeting_room", "spaces.Space"),
+                ],
+            },
+            {
+                "title": _("Bookings"),
+                "items": [
+                    sidebar_item(_("Bookings"), "event_available", "bookings.Booking"),
+                ],
+            },
+            {
+                "title": _("Schedules"),
+                "items": [
+                    sidebar_item(
+                        _("Opening hours"), "schedule", "schedules.OpeningHours"
+                    ),
+                    sidebar_item(
+                        _("Blocked periods"), "event_busy", "schedules.BlockedPeriod"
+                    ),
+                ],
+            },
+            {
+                "title": _("Notifications"),
+                "items": [
+                    sidebar_item(
+                        _("Notifications"),
+                        "notifications",
+                        "notifications.Notification",
+                    ),
                 ],
             },
         ],

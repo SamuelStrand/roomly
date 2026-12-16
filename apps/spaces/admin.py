@@ -6,7 +6,7 @@ from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
-from apps.abstracts.translations import TranslatedFieldsFormMixin
+from apps.abstracts.translations import TranslatedFieldsFormMixin, get_translated_value
 from apps.schedules.admin import OpeningHoursInline
 from apps.spaces.locking import SpaceLockForm
 from apps.spaces.models import (
@@ -26,9 +26,14 @@ class CatalogAdminForm(TranslatedFieldsFormMixin, ModelForm):
     translated_fields = ("name",)
 
 
+@admin.display(description=_("Name"), ordering="name")
+def localized_name(obj: Building | SpaceType | Equipment | Space) -> str:
+    return get_translated_value(obj, "name")
+
+
 class CatalogAdmin(ModelAdmin):
     form = CatalogAdminForm
-    list_display = ("name", "created_at")
+    list_display = (localized_name, "created_at")
     search_fields = ("name", "name_ru", "name_kk")
     readonly_fields = TIMESTAMP_FIELDS
     fieldsets = (
@@ -91,7 +96,7 @@ class SpaceAdmin(ModelAdmin):
     form = SpaceAdminForm
     list_display = (
         "number",
-        "name",
+        localized_name,
         "building",
         "space_type",
         "floor",
@@ -99,7 +104,7 @@ class SpaceAdmin(ModelAdmin):
         "is_active",
         "equipment_list",
     )
-    list_display_links = ("number", "name")
+    list_display_links = ("number", localized_name)
     list_filter = ("building", "space_type", "is_active", "equipment")
     search_fields = ("name", "name_ru", "name_kk", "number")
     autocomplete_fields = ("building", "space_type")
@@ -132,7 +137,7 @@ class SpaceAdmin(ModelAdmin):
 
     @admin.display(description=_("Equipment"))
     def equipment_list(self, obj: Space) -> str:
-        return ", ".join(item.name for item in obj.equipment.all()) or "-"
+        return ", ".join(str(item) for item in obj.equipment.all()) or "-"
 
     def has_delete_permission(
         self, request: HttpRequest, obj: Space | None = None

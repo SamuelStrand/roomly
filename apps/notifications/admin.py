@@ -214,7 +214,7 @@ class NotificationAdmin(ModelAdmin):
         return message
 
     @admin.action(
-        description=_("Mark selected unread notification as read."),
+        description=_("Mark selected notifications as read"),
         permissions=["change"],
     )
     def mark_as_read(
