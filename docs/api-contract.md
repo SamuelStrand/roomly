@@ -28,7 +28,7 @@ All paths in the table are relative to `/api/v1/`. List controls `page` and
 | SpaceEquipment / `space-equipment/` | `space`, `equipment`                                                                                                        | `id`, `space`, `equipment`                                                                                                                                                                           | `space`, `equipment` (planned, FIN-SPC-02)                                                                                        | Arailym Kabykenova |
 | OpeningHours / `opening-hours/`     | `OpeningHoursWriteSerializer`: `space`, `weekday`, `opens_at`, `closes_at`                                                  | `OpeningHoursReadSerializer`: `id`, input fields and localized `weekday_label`                                                                                                                       | `space`, `weekday`                                                                                                                | Danaya Aliyeva     |
 | BlockedPeriod / `blocked-periods/`  | `BlockedPeriodWriteSerializer`: `space`, offset-aware `start_time` and `end_time`, `reason_translations`                    | `BlockedPeriodReadSerializer`: `id`, `space`, timestamps and localized `reason`                                                                                                                      | `space`, local calendar `date`                                                                                                    | Danaya Aliyeva     |
-| Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose_translations`; applicant, status and review fields are assigned by the server   | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`; localized `status_display` planned in FIN-BKG-01 | `space`, `status` (planned, FIN-BKG-01)                                                                                           | Kuanysh Tilenshi   |
+| Booking / `bookings/`               | `space`, `start_time`, `end_time`, `purpose_translations`; applicant, status and review fields are assigned by the server   | `id`, `user`, `space`, `purpose`, `start_time`, `end_time`, `status`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `created_at`, `updated_at`, localized `status_display` | `space`, `status`                                                                                           | Kuanysh Tilenshi   |
 | Notification / `notifications/`     | Authorized create: `booking`, `recipient`, `message_translations`; PATCH: only `is_read`                                    | `id`, `booking`, `recipient`, localized `message`, `is_read`, `created_at`                                                                                                                           | `is_read=true` or `is_read=false` (planned, FIN-NTF-01)                                                                           | Yerassyl Babayev   |
 
 Use a write serializer for create and update, with `partial=True` for PATCH.
@@ -239,6 +239,11 @@ python manage.py test apps.api
   Someone else's booking returns 404. A visible booking you may not change
   returns 403.
 - The server sets `user`, `status` (`pending`), `reviewed_by` and `reviewed_at`.
+- Lists, details, actions and successful writes return the same fields.
+  `status` is a stable code, `status_display` is its name in the request language.
+- The list accepts `?status=pending` (one status code) and `?space=1` (one room
+  id), alone or together, before pagination. An invalid value returns 400; an
+  unknown room id returns an empty list.
 - Only a pending booking can be edited (`details_locked` otherwise).
 - DELETE archives the booking and cancels it if it is pending or approved.
   After the start only a manager may do that (`cancel_after_start`, 403).
@@ -255,6 +260,7 @@ POST /api/v1/bookings/
  "end_time": "2026-12-10T11:00:00+05:00"}
 
 201 {"id": 5, "user": 2, "space": 1, "purpose": "Study", "status": "pending",
+     "status_display": "Pending",
      "rejection_reason": "", "reviewed_by": null, "reviewed_at": null, ...}
 ```
 
