@@ -48,7 +48,7 @@ SIMPLE_JWT = {
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.users.authentication.AccountJWTAuthentication",
         "apps.users.authentication.AccountSessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
