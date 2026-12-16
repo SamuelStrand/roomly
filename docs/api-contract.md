@@ -243,6 +243,11 @@ python manage.py test apps.api
 - DELETE archives the booking and cancels it if it is pending or approved.
   After the start only a manager may do that (`cancel_after_start`, 403).
   Archived bookings are hidden from the API and kept in the database.
+- Changing the room, the start or the end is a move. From the original start on,
+  only a manager may move someone else's pending request (`move_after_start`,
+  403). A move still needs a future start, an active applicant and an active room.
+- Permissions that depend on the time are checked after the room lock is taken:
+  a move, cancel or DELETE that waited across the start is refused.
 - Rule errors return 400 with a stable code: `time_order`, `start_in_past`,
   `multi_day`, `closed_hours`, `blocked`, `overlap`, `inactive_space`,
   `inactive_user`, `details_locked`, `stale`.
