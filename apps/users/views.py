@@ -159,7 +159,7 @@ class CustomUserViewSet(ListModelMixin, GenericViewSet):
 
     permission_classes = (UserPermission,)
     serializer_class = UserProfileSerializer
-    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    http_method_names = ("get", "post", "patch", "delete", "head", "options")
     lookup_value_regex = r"[0-9]+"
 
     def get_queryset(self) -> QuerySet[CustomUser]:

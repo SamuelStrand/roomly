@@ -52,7 +52,7 @@ class ReadWriteSerializerMixin:
             headers=self.get_success_headers(data),
         )
 
-    def update(self, request: DRFResponse, *args: Any, **kwargs: Any) -> DRFResponse:
+    def update(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
         """PATCH validate with the write serializer,answer with the read one"""
         serializer = self.get_serializer(
             self.get_object(),

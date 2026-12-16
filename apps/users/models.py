@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
@@ -165,14 +165,14 @@ class CustomUser(AbstractBaseUser, PermissionsMixin, AbstractBaseModel):
     objects = CustomUserManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["full_name"]
+    REQUIRED_FIELDS: ClassVar[list[str]] = ["full_name"]
 
     class Meta:
         """Keep the normalized email unique even on direct database writes."""
 
         verbose_name = _("User")
         verbose_name_plural = _("Users")
-        constraints = [
+        constraints: ClassVar[list[UniqueConstraint]] = [
             UniqueConstraint(
                 Lower(Trim("email")),
                 name="users_unique_normalized_email",

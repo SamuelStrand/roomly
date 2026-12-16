@@ -1,10 +1,13 @@
+from typing import ClassVar
+
 from django.db import migrations, models
+from django.db.migrations.operations.base import Operation
 from django.db.models.functions import Lower, Trim
 
 
 class Migration(migrations.Migration):
-    dependencies = [("users", "0003_normalize_email")]
-    operations = [
+    dependencies: ClassVar[list[tuple[str, str]]] = [("users", "0003_normalize_email")]
+    operations: ClassVar[list[Operation]] = [
         migrations.AddConstraint(
             model_name="customuser",
             constraint=models.UniqueConstraint(

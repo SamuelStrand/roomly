@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.core.validators import MinValueValidator
 from django.db.models import (
     CASCADE,
@@ -168,7 +170,7 @@ class Space(AbstractBaseModel):
         verbose_name = _("Space")
         verbose_name_plural = _("Spaces")
         ordering = ("number",)
-        constraints = [
+        constraints: ClassVar[list[CheckConstraint | UniqueConstraint]] = [
             CheckConstraint(
                 condition=Q(capacity__gt=0),
                 name="space_capacity_positive",
@@ -206,7 +208,7 @@ class SpaceEquipment(AbstractBaseModel):
     class Meta:
         verbose_name = _("Space equipment")
         verbose_name_plural = _("Space equipment")
-        constraints = [
+        constraints: ClassVar[list[CheckConstraint | UniqueConstraint]] = [
             UniqueConstraint(
                 fields=("space", "equipment"),
                 name="space_equipment_unique_pair",

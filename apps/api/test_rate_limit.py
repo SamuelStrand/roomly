@@ -1,10 +1,13 @@
 import time
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from django.http import HttpRequest
 from django.test import SimpleTestCase, override_settings
 from django.utils import translation
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.test import (
     APIClient,
@@ -21,18 +24,20 @@ from apps.users.models import CustomUser
 factory = APIRequestFactory()
 
 
-def make_view(scope: str, per: str = "minute"):
+def make_view(scope: str, per: str = "minute") -> Callable[[HttpRequest], Response]:
     class Probe(APIView):
         permission_classes = ()
 
         @rate_limit(scope=scope, limit=1, per=per, bucket=uuid.uuid4().hex)
-        def get(self, request):
+        def get(self, request: Request) -> Response:
             return Response()
 
     return Probe.as_view()
 
 
-def status(view, user=None) -> int:
+def status(
+    view: Callable[[HttpRequest], Response], user: CustomUser | None = None
+) -> int:
     request = factory.get("/")
     if user:
         force_authenticate(request, user=user)
@@ -79,7 +84,7 @@ class RateLimitTests(SimpleTestCase):
         with override_settings(RATE_TRUSTED_PROXIES=["10.0.0.0/8"]):
             self.assertEqual(client_ip(request), "9.9.9.9")
 
-    def test_ip_scope_is_independent_of_account(self):
+    def test_ip_scope_is_independent_of_account(self) -> None:
         view = make_view("ip")
         self.assertEqual(status(view, CustomUser(pk=1)), 200)
         self.assertEqual(status(view, CustomUser(pk=2)), 429)
@@ -90,7 +95,7 @@ class RateLimitTests(SimpleTestCase):
 
 @override_settings(ROOMLY_EMAIL_ENABLED=True)
 class AccountQuotaTests(APITestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.user = CustomUser.objects.create_user(
             email="quota@example.com",
             full_name="Quota",
@@ -107,7 +112,7 @@ class AccountQuotaTests(APITestCase):
         self.addCleanup(quota.disable)
 
     @patch("apps.notifications.views.send_unread_digest.delay")
-    def test_session_and_jwt_share_minute_quota(self, delay):
+    def test_session_and_jwt_share_minute_quota(self, delay: Mock) -> None:
         delay.return_value.id = "digest"
         url = "/api/v1/notifications/digest/"
         self.assertEqual(APIClient().post(url).status_code, 401)
@@ -128,7 +133,7 @@ class AccountQuotaTests(APITestCase):
         self.client.force_login(other)
         self.assertEqual(self.client.post(url).status_code, 202)
 
-    def test_mixed_scope_uses_account_for_both_credentials(self):
+    def test_mixed_scope_uses_account_for_both_credentials(self) -> None:
         view = make_view("user_or_ip")
         request = factory.get("/")
         request.user = self.user

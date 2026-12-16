@@ -134,15 +134,19 @@ def dot_lines(models: list[type[Model]]) -> list[str]:
         "digraph roomly {",
         "    graph [rankdir=LR, splines=spline, nodesep=0.6, ranksep=1.4, dpi=150];",
         '    node [shape=plain, fontname="Helvetica", fontsize=11];',
-        '    edge [dir=both, arrowtail=crow, arrowhead=tee, fontname="Helvetica",'
-        ' fontsize=9, color="#555555"];',
+        (
+            '    edge [dir=both, arrowtail=crow, arrowhead=tee, fontname="Helvetica",'
+            ' fontsize=9, color="#555555"];'
+        ),
     ]
     edges = []
     for model in models:
         name = model._meta.object_name
         rows = [
-            f'<tr><td bgcolor="#1f4e79" colspan="2"><font color="white">'
-            f"<b>{name}</b></font></td></tr>"
+            (
+                '<tr><td bgcolor="#1f4e79" colspan="2"><font color="white">'
+                f"<b>{name}</b></font></td></tr>"
+            )
         ]
         for field in model._meta.local_fields:
             keys = []
