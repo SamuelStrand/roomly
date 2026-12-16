@@ -132,3 +132,6 @@ msgstr "Экспорт сәтсіз аяқталды."
 #: apps/spaces/views.py
 msgid "Export not found or expired."
 msgstr "Экспорт табылмады немесе мерзімі өтті."
+
+msgid "Create the KBTU showcase rooms and local student/moderator accounts."
+msgstr "ҚБТУ бөлмелерінің үлгілерін және студент пен модератордың жергілікті тіркелгілерін жасау."

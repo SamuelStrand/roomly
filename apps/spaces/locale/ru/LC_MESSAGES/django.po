@@ -133,3 +133,6 @@ msgstr "Выгрузка завершилась ошибкой."
 #: apps/spaces/views.py
 msgid "Export not found or expired."
 msgstr "Выгрузка не найдена или устарела."
+
+msgid "Create the KBTU showcase rooms and local student/moderator accounts."
+msgstr "Создать демонстрационные помещения КБТУ и локальные учётные записи студента и модератора."

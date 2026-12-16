@@ -274,3 +274,80 @@ msgstr "Сбросить все фильтры"
 
 msgid "Please enter your old password, for security’s sake, and then enter your new password twice so we can verify you typed it in correctly."
 msgstr "Для безопасности введите старый пароль, а затем дважды введите новый."
+
+msgid "Select action"
+msgstr "Выберите действие"
+
+msgid "Select action to run"
+msgstr "Выберите действие для выполнения"
+
+msgid "Click to cancel"
+msgstr "Нажмите для отмены"
+
+msgid "Welcome back to"
+msgstr "С возвращением в"
+
+msgid "Authentication and Authorization"
+msgstr "Аутентификация и авторизация"
+
+msgid "Thanks for spending some quality time with the web site today."
+msgstr "Спасибо за работу на сайте."
+
+msgid "Empty"
+msgstr "Пусто"
+
+msgid "Not empty"
+msgstr "Не пусто"
+
+msgid "Enter the same password as before, for verification."
+msgstr "Повторите пароль для проверки."
+
+msgid "Hold down “Control”, or “Command” on a Mac, to select more than one."
+msgstr "Чтобы выбрать несколько вариантов, удерживайте Ctrl или Command на Mac."
+
+msgid "Specific permissions for this user."
+msgstr "Индивидуальные права пользователя."
+
+msgid "The groups this user belongs to. A user will get all permissions granted to each of their groups."
+msgstr "Группы пользователя. Пользователь получит все права этих групп."
+
+msgid "Your password can’t be a commonly used password."
+msgstr "Пароль не должен быть слишком распространённым."
+
+msgid "Your password can’t be entirely numeric."
+msgstr "Пароль не должен состоять только из цифр."
+
+msgid "Your password can’t be too similar to your other personal information."
+msgstr "Пароль не должен быть слишком похож на ваши личные данные."
+
+msgid "Add another %(model)s"
+msgstr "Добавить ещё один объект «%(model)s»"
+
+msgid "View selected %(model)s"
+msgstr "Просмотреть выбранный объект «%(model)s»"
+
+msgid "Change selected %(model)s"
+msgstr "Изменить выбранный объект «%(model)s»"
+
+#, python-format
+msgid "Your password must contain at least %(min_length)d character."
+msgid_plural "Your password must contain at least %(min_length)d characters."
+msgstr[0] "Пароль должен содержать не менее %(min_length)d символа."
+msgstr[1] "Пароль должен содержать не менее %(min_length)d символов."
+msgstr[2] "Пароль должен содержать не менее %(min_length)d символов."
+msgstr[3] "Пароль должен содержать не менее %(min_length)d символа."
+
+msgid "Select record"
+msgstr "Выбрать запись"
+
+msgid "Select all objects on this page for an action"
+msgstr "Выбрать все записи на странице для выполнения действия"
+
+msgid "Sorting priority: %(priority_number)s"
+msgstr "Приоритет сортировки: %(priority_number)s"
+
+msgid "Models in the %(name)s application"
+msgstr "Модели приложения «%(name)s»"
+
+msgid "Date"
+msgstr "Дата"
