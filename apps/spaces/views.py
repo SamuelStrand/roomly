@@ -98,6 +98,7 @@ class CatalogViewSet(ReadWriteSerializerMixin, ModelViewSet):
 class BuildingViewSet(CatalogViewSet):
     """Buildings: /api/v1/buildings/."""
 
+    reload_after_write = False
     queryset = Building.objects.order_by("name", "pk")
     list_serializer_class = BuildingListSerializer
     detail_serializer_class = BuildingDetailSerializer
@@ -107,6 +108,7 @@ class BuildingViewSet(CatalogViewSet):
 class SpaceTypeViewSet(CatalogViewSet):
     """Space types: /api/v1/space-types/."""
 
+    reload_after_write = False
     queryset = SpaceType.objects.order_by("name", "pk")
     list_serializer_class = SpaceTypeListSerializer
     detail_serializer_class = SpaceTypeDetailSerializer
@@ -116,6 +118,7 @@ class SpaceTypeViewSet(CatalogViewSet):
 class EquipmentViewSet(CatalogViewSet):
     """Equipment: /api/v1/equipment/."""
 
+    reload_after_write = False
     queryset = Equipment.objects.order_by("name", "pk")
     list_serializer_class = EquipmentListSerializer
     detail_serializer_class = EquipmentDetailSerializer
@@ -137,11 +140,11 @@ class SpaceViewSet(CatalogViewSet):
 
     def get_queryset(self) -> QuerySet[Space]:
         """Rooms with building, type and equipment, hidden if inactive."""
-        queryset = (
-            Space.objects.select_related("building", "space_type")
-            .prefetch_related("equipment")
-            .order_by("building__name", "number", "pk")
+        queryset = Space.objects.select_related("building", "space_type").order_by(
+            "building__name", "number", "pk"
         )
+        if self.action in ("list", "retrieve"):
+            queryset = queryset.prefetch_related("equipment")
         if not can_see_inactive_rooms(self.request.user):
             queryset = queryset.filter(is_active=True)
         return queryset

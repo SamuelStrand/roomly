@@ -22,6 +22,7 @@ class ReadWriteSerializerMixin:
     list_serializer_class: type[BaseSerializer]
     detail_serializer_class: type[BaseSerializer]
     write_serializer_class: type[BaseSerializer]
+    reload_after_write = True
 
     def get_serializer_class(self) -> type[BaseSerializer]:
         """Choose the serializer by the action"""
@@ -33,8 +34,9 @@ class ReadWriteSerializerMixin:
         return self.detail_serializer_class
 
     def get_read_data(self, instance: Any) -> dict[str, Any]:
-        """The saved object in the read format,loaded again with the joins"""
-        instance = self.get_queryset().filter(pk=instance.pk).first() or instance
+        """Load related data only when the response needs it."""
+        if self.reload_after_write:
+            instance = self.get_queryset().filter(pk=instance.pk).first() or instance
         return self.detail_serializer_class(
             instance,
             context=self.get_serializer_context(),

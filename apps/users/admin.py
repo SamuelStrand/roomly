@@ -1,6 +1,7 @@
 from typing import Any
 
 from django.contrib import admin, messages
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
@@ -285,12 +286,18 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         if not self.has_change_permission(request):
             raise PermissionDenied
 
-        marked_count = 0
         with transaction.atomic(using=queryset.db):
-            for user in queryset.filter(deleted_at__isnull=True):
+            users = list(queryset.filter(deleted_at__isnull=True))
+            for user in users:
                 user.delete(using=queryset.db)
-                self.log_change(request, user, _("Marked as deleted."))
-                marked_count += 1
+            LogEntry.objects.log_actions(
+                user_id=request.user.pk,
+                queryset=users,
+                action_flag=CHANGE,
+                change_message=_("Marked as deleted."),
+            )
+
+        marked_count = len(users)
 
         message = ngettext(
             "%(count)d user was marked as deleted. Activity is unchanged.",
