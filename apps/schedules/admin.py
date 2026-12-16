@@ -208,20 +208,42 @@ class BlockedPeriodAdmin(ModelAdmin):
         lock_for_write(obj)
         BlockedPeriod.objects.filter(pk=obj.pk).delete()
 
+    def response_action(
+        self, request: HttpRequest, queryset: QuerySet[BlockedPeriod]
+    ) -> HttpResponse | None:
+        """Keep the deletion log and deletion in the same transaction."""
+        try:
+            with transaction.atomic():
+                return super().response_action(request, queryset)
+        except ValidationError as error:
+            if getattr(error, "code", None) != "stale":
+                raise
+            self.message_user(request, error.messages[0], level=messages.ERROR)
+            return redirect(request.get_full_path())
+
     @transaction.atomic
     def delete_queryset(
         self, request: HttpRequest, queryset: QuerySet[BlockedPeriod]
     ) -> None:
-        pairs = dict(queryset.values_list("pk", "space_id"))
+        periods = {
+            period.pk: (period.space_id, period.updated_at) for period in queryset
+        }
         list(
-            Space.objects.filter(pk__in=pairs.values())
+            Space.objects.filter(pk__in={space_id for space_id, _ in periods.values()})
             .order_by("pk")
             .select_for_update()
         )
-        rows = BlockedPeriod.objects.filter(pk__in=pairs).order_by("pk")
-        current_pairs = dict(rows.select_for_update().values_list("pk", "space_id"))
-        if current_pairs != pairs:
-            raise PermissionDenied(_("The selection changed. Reload and try again."))
+        rows = BlockedPeriod.objects.filter(pk__in=periods).order_by("pk")
+        current = {
+            pk: (space_id, updated_at)
+            for pk, space_id, updated_at in rows.select_for_update().values_list(
+                "pk", "space_id", "updated_at"
+            )
+        }
+        if current != periods:
+            raise ValidationError(
+                _("The selection changed. Reload and try again."), code="stale"
+            )
         rows.delete()
 
     def get_queryset(
