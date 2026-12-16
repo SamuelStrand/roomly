@@ -47,7 +47,9 @@ class BookingViewSet(ModelViewSet):
         )
 
     def perform_update(self, serializer: BookingSerializer) -> None:
-        update_booking(serializer.instance, serializer.validated_data)
+        update_booking(
+            serializer.instance, serializer.validated_data, self.request.user
+        )
 
     def perform_destroy(self, instance: Booking) -> None:
         archive_booking(instance, self.request.user)

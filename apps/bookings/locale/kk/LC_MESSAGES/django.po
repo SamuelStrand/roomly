@@ -68,6 +68,9 @@ msgstr "Бөлме бұл уақытта жабық."
 msgid "The room is blocked during this interval."
 msgstr "Бөлме бұл уақытта бұғатталған."
 
+msgid "Only staff can move a booking request that has already started."
+msgstr "Басталып кеткен бронь өтінімін тек қызметкер басқа уақытқа не бөлмеге ауыстыра алады."
+
 msgid "Only staff can cancel a booking that has already started."
 msgstr "Басталып кеткен броньды тек қызметкер тоқтата алады."
 

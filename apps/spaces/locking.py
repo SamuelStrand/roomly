@@ -1,5 +1,6 @@
 """Write protocol: Space rows in ascending PK order, then the written row."""
 
+from collections.abc import Callable
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -46,15 +47,27 @@ def lock_for_write(instance: Model, new_space_id: int | None = None) -> None:
         )
 
 
-def save_with_locks(instance: Model) -> None:
+def save_with_locks(
+    instance: Model,
+    change: Callable[[], None] | None = None,
+    new_space_id: int | None = None,
+) -> None:
     """
     Validate and save one instance: the entry point outside Admin.
+
+    change modifies an existing instance. It runs after the locks on the
+    re-read row, so what it checks, the clock included, is current when the
+    write happens. If it moves the instance to another room, pass that room
+    as new_space_id.
 
     Call it once per transaction. Several calls inside one outer atomic()
     would take room locks out of order.
     """
     with transaction.atomic():
-        lock_for_write(instance)
+        lock_for_write(instance, new_space_id)
+        if change is not None:
+            instance.refresh_from_db()
+            change()
         instance.full_clean()
         instance.save()
 

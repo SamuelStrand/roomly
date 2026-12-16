@@ -216,6 +216,9 @@ class TranslationTest(RulesFixture, APITestCase):
             "not_ended": post(
                 self.manager, f"{detail_url(approved)}complete/", {}
             ),
+            "move_after_start": patch_(
+                detail_url(self.started_pending), {"space": self.other_room.pk}
+            ),
             "cancel_after_start": post(
                 self.owner, f"{detail_url(started)}cancel/", {}
             ),
@@ -233,6 +236,7 @@ class TranslationTest(RulesFixture, APITestCase):
         self.pending = self.stored(10)
         self.approved = self.stored(12, Status.APPROVED)
         self.started = self.stored(10, Status.APPROVED, past=True)
+        self.started_pending = self.stored(12, past=True)
         BlockedPeriod.objects.create(
             space=self.room,
             start_time=self.at(14),
