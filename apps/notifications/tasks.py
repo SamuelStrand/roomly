@@ -40,15 +40,14 @@ DIGEST_SIZE = 20
 DIGEST_CLAIM_TTL = 24 * 60 * 60
 
 FINISH_DIGEST_CLAIM = """
-
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then
     return 0
-if ARGV[2] == '0' then
-    retutn redic.call('DEL', KEYS[1])
 end
-redic.call('SET', KEYS[1], 'sent', 'EX', ARGV[2])
-retutn 1
-
+if ARGV[2] == '0' then
+    return redis.call('DEL', KEYS[1])
+end
+redis.call('SET', KEYS[1], 'sent', 'EX', ARGV[2])
+return 1
 """
 
 
@@ -67,9 +66,9 @@ def due_deliveries(now: datetime) -> QuerySet[Notification]:
 def render_notice_body(introduction: str, content: str) -> str:
     """Render the plaintext body."""
     return render_to_string(
-        "notifications/email.txt",
-        {"introduction": introduction, "content": content}
+        "notifications/email.txt", {"introduction": introduction, "content": content}
     )
+
 
 def send_notice_email(
     address: str,
@@ -313,22 +312,19 @@ def send_unread_digest(self: Task, user_id: int) -> str:
         return "empty"
 
     with translation.override(get_preferred_language(recipient)):
-
         subject = _("Roomly unread notifications")
         content = "\n\n".join(
-            get_translated_value(notice, "message")
-            for notice in notices
+            get_translated_value(notice, "message") for notice in notices
         )
 
         body = render_notice_body(
-            _("Your latest unread booking notifications:"),
-            content
+            _("Your latest unread booking notifications:"), content
         )
 
-        connection = get_connection(timout=EMAIL_TIMEOUT_SECONDS)
+        connection = get_connection(timeout=EMAIL_TIMEOUT_SECONDS)
 
         client = get_client(settings.REDIS_CACHE_URL)
-        key = "f{settings.REDIS_KEY_PREFIX}:digest:{user_id}:{request_id}"
+        key = f"{settings.REDIS_KEY_PREFIX}:digest:{user_id}:{request_id}"
         owner = f"running:{uuid4().hex}"
 
         previous = client.set(
@@ -379,11 +375,3 @@ def send_unread_digest(self: Task, user_id: int) -> str:
         )
 
         return "sent"
-
-    logger.info(
-        "event=digest_sent request_id=%s count=%s",
-        request_id,
-        len(notices),
-    )
-
-    return "sent"
