@@ -1,6 +1,7 @@
 """What a booking event freezes, and what the worker later makes of it."""
 
 from collections.abc import Callable
+from typing import ClassVar
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
@@ -128,7 +129,7 @@ class QueuedBeforeThisReleaseTest(EventFixture, APITestCase):
 
 
 class AdminLanguageTest(EventFixture, APITestCase):
-    COLUMNS = {
+    COLUMNS: ClassVar[dict[str, tuple[str, ...]]] = {
         "ru": (
             "Заявитель",
             "Комната",
@@ -146,11 +147,11 @@ class AdminLanguageTest(EventFixture, APITestCase):
             "Қараған",
         ),
     }
-    FORM = {
+    FORM: ClassVar[dict[str, tuple[str, ...]]] = {
         "ru": ("Заявка", "Модерация", "Даты записи", "Дата рассмотрения"),
         "kk": ("Өтінім", "Модерация", "Жазба күндері", "Қаралған уақыты"),
     }
-    CAPTION = {
+    CAPTION: ClassVar[dict[str, str]] = {
         "ru": "Бронирование №%s (Ожидает рассмотрения)",
         "kk": "№%s брондау (Қарауды күтуде)",
     }
@@ -213,8 +214,8 @@ class AdminLanguageTest(EventFixture, APITestCase):
 class DelayedWorkerTest(EventFixture, APITestCase):
     """The room is renamed between the commit and the worker."""
 
-    ROOMS = {"en": "461 Lab", "ru": "461 Лаборатория", "kk": "461 Зертхана"}
-    DECISIONS = {
+    ROOMS: ClassVar[dict[str, str]] = {"en": "461 Lab", "ru": "461 Лаборатория", "kk": "461 Зертхана"}
+    DECISIONS: ClassVar[dict[str, dict[str, str]]] = {
         "approved": {"en": "approved", "ru": "одобрено", "kk": "мақұлданды"},
         "rejected": {"en": "rejected", "ru": "отклонено", "kk": "қабылданбады"},
     }

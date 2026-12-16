@@ -67,7 +67,7 @@ class ArchivePermissionTest(NoticeFixture, APITestCase):
                 booking = self.stored(status=status, past=status == S.REJECTED)
                 before = self.snapshot(booking)
                 self.client.force_login(self.moderator)
-                queued = self.queued(lambda: self.client.delete(detail_url(booking)))
+                queued = self.queued(lambda booking=booking: self.client.delete(detail_url(booking)))
                 self.assertEqual(self.response.status_code, 403)
                 self.assertEqual(queued, [])
                 self.assertEqual(self.snapshot(booking), before)

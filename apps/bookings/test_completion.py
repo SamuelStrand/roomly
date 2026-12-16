@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from unittest.mock import patch
 
 from django.conf import settings
@@ -91,8 +92,10 @@ class CompleteEndedBookingsTest(BookingApiFixture, TestCase):
             with self.subTest(change=change.__name__):
                 booking = self.stored(10, Status.APPROVED)
 
-                def locked(instance: Booking) -> None:
-                    change(instance)
+                def locked(
+                    instance: Booking, update: Callable[[Booking], None] = change
+                ) -> None:
+                    update(instance)
                     lock_for_write(instance)
 
                 with patch("apps.bookings.tasks.lock_for_write", locked):

@@ -230,7 +230,7 @@ class ThreadMixin:
         def run() -> None:
             try:
                 work()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - Report worker errors in the test.
                 errors.append(exc)
             finally:
                 connection.close()
@@ -352,14 +352,14 @@ class ConcurrentWriteTest(ThreadMixin, RoomFixture, TransactionTestCase):
             start = Barrier(2, timeout=10)
             errors: list = []
 
-            def move(pk: int) -> None:
+            def move(pk: int, gate: Barrier = start) -> None:
                 booking = Booking.objects.get(pk=pk)
                 booking.space = (
                     self.other_room
                     if booking.space_id == self.room.pk
                     else self.room
                 )
-                start.wait()
+                gate.wait()
                 save_with_locks(booking)
 
             threads = [

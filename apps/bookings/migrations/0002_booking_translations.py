@@ -5,11 +5,11 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
 
-    dependencies = [
+    dependencies = (
         ('bookings', '0001_initial'),
-    ]
+    )
 
-    operations = [
+    operations = (
         migrations.AddField(
             model_name='booking',
             name='purpose_kk',
@@ -30,4 +30,4 @@ class Migration(migrations.Migration):
             name='rejection_reason_ru',
             field=models.TextField(blank=True, verbose_name='Rejection reason (Russian)'),
         ),
-    ]
+    )
