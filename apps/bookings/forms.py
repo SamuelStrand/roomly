@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from rest_framework.exceptions import PermissionDenied
 
 from apps.bookings.models import Booking
-from apps.bookings.services import check_can_cancel, check_can_move
+from apps.bookings.services import check_can_cancel, check_can_move, lock_applicant
 from apps.spaces.locking import SpaceLockForm
 
 
@@ -36,7 +36,11 @@ class BookingAdminForm(SpaceLockForm):
                 for suffix in ("_ru", "_kk"):
                     setattr(self.instance, field + suffix, cleaned_data[field])
         if self.instance._state.adding:
+            applicant = cleaned_data.get("user")
+            if applicant is not None:
+                cleaned_data["user"] = lock_applicant(applicant.pk)
             return cleaned_data
+        self.instance.user = lock_applicant(self.instance.user_id)
         # super() took the locks, so this is the row the write replaces.
         stored = Booking.objects.get(pk=self.instance.pk)
         if cleaned_data.get("status") == Booking.Status.CANCELLED:
