@@ -49,6 +49,18 @@ The summary counts approved and completed bookings by the local date they
 start, from 7 days ago to yesterday. It has no personal data. If Redis is down
 or there is no snapshot, the API counts from the database.
 
+## Catalog recovery
+
+After a change, Roomly tries to switch the catalog key up to three times.
+If all attempts fail, the old data can stay in Redis for up to 10 minutes.
+When Redis is back, run this in the same Roomly environment:
+
+```bash
+python manage.py shell -c "from apps.spaces.catalog import new_generation; new_generation()"
+```
+
+The next request for each language loads fresh data. Other Redis keys stay unchanged.
+
 ## Demo data
 
 ```bash
