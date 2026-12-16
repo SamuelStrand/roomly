@@ -1,0 +1,1373 @@
+{
+  "info": {
+    "name": "Roomly API v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use a local test database. Set email and password, then send POST auth/token/. For a session, get CSRF first. Set day to the date from seed_showcase and use real IDs. Choose one request at a time. DELETE and password changes affect your test data. Clear tokens before you export."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "access",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refresh",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "csrf",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "day",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "new_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "new_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "space_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "type_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "link_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "hours_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "block_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "building_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "equipment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notification_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "other_equipment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "job_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Sign in",
+      "item": [
+        {
+          "name": "GET auth/csrf/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/auth/csrf/",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"csrf\", pm.response.json().csrf_token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/register/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/auth/register/",
+            "header": [
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"password\": \"{{new_password}}\",\n  \"full_name\": \"Demo Student\",\n  \"password_confirmation\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"csrf\", pm.response.json().csrf_token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/login/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/auth/login/",
+            "header": [
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"csrf\", pm.response.json().csrf_token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/logout/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/auth/logout/",
+            "header": [
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "POST auth/token/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/auth/token/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"access\", pm.response.headers.get(\"X-Access-Token\"));",
+                  "  pm.collectionVariables.set(\"refresh\", pm.response.headers.get(\"X-Refresh-Token\"));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/token/refresh/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/auth/token/refresh/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"access\", pm.response.headers.get(\"X-Access-Token\"));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "GET users/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/users/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST users/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/users/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{new_email}}\",\n  \"password\": \"{{new_password}}\",\n  \"full_name\": \"Demo Student\",\n  \"role\": \"student\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET users/me/capabilities/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/users/me/capabilities/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH users/me/language/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/users/me/language/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferred_language\": \"kk\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST users/me/change-password/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/users/me/change-password/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{password}}\",\n  \"new_password\": \"{{new_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET users/me/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/users/me/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH users/me/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/users/me/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Demo Student\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET users/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/users/{{user_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH users/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/users/{{user_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Test Student\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE users/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/users/{{user_id}}/",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Spaces",
+      "item": [
+        {
+          "name": "GET buildings/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/buildings/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST buildings/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/buildings/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_translations\": {\n    \"en\": \"North\",\n    \"ru\": \"Северный корпус\",\n    \"kk\": \"Солтүстік ғимарат\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET buildings/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/buildings/{{building_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH buildings/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/buildings/{{building_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_translations\": {\n    \"en\": \"North 2\",\n    \"ru\": \"Северный корпус 2\",\n    \"kk\": \"Солтүстік ғимарат 2\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE buildings/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/buildings/{{building_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET space-types/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/space-types/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST space-types/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/space-types/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_translations\": {\n    \"en\": \"Lab\",\n    \"ru\": \"Лаборатория\",\n    \"kk\": \"Зертхана\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET space-types/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/space-types/{{type_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH space-types/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/space-types/{{type_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_translations\": {\n    \"en\": \"Lab 2\",\n    \"ru\": \"Лаборатория 2\",\n    \"kk\": \"Зертхана 2\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE space-types/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/space-types/{{type_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET equipment/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/equipment/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST equipment/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/equipment/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_translations\": {\n    \"en\": \"Screen\",\n    \"ru\": \"Экран\",\n    \"kk\": \"Экран\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET equipment/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/equipment/{{equipment_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH equipment/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/equipment/{{equipment_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_translations\": {\n    \"en\": \"Screen 2\",\n    \"ru\": \"Экран 2\",\n    \"kk\": \"Экран 2\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE equipment/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/equipment/{{equipment_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST spaces/exports/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/spaces/exports/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"min_capacity\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set(\"job_id\", pm.response.json().job_id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET spaces/exports/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/spaces/exports/{{job_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET spaces/exports/{id}/download/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/spaces/exports/{{job_id}}/download/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET spaces/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/spaces/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST spaces/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/spaces/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"building\": {{building_id}},\n  \"space_type\": {{type_id}},\n  \"name_translations\": {\n    \"en\": \"Study room\",\n    \"ru\": \"Учебная аудитория\",\n    \"kk\": \"Оқу бөлмесі\"\n  },\n  \"number\": \"A203\",\n  \"floor\": 2,\n  \"capacity\": 20,\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET spaces/catalog/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/spaces/catalog/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET spaces/usage-summary/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/spaces/usage-summary/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET spaces/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/spaces/{{space_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH spaces/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/spaces/{{space_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE spaces/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/spaces/{{space_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET space-equipment/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/space-equipment/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST space-equipment/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/space-equipment/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"equipment\": {{equipment_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET space-equipment/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/space-equipment/{{link_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH space-equipment/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/space-equipment/{{link_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"equipment\": {{other_equipment_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE space-equipment/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/space-equipment/{{link_id}}/",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Schedules",
+      "item": [
+        {
+          "name": "GET schedules/rooms/{space_id}/timetable/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/schedules/rooms/{{space_id}}/timetable/?start={{day}}&days=1",
+            "header": []
+          }
+        },
+        {
+          "name": "POST schedules/rooms/{space_id}/timetable/email/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/schedules/rooms/{{space_id}}/timetable/email/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start\": \"{{day}}\",\n  \"days\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET opening-hours/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/opening-hours/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST opening-hours/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/opening-hours/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"weekday\": 0,\n  \"opens_at\": \"08:00\",\n  \"closes_at\": \"20:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET opening-hours/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/opening-hours/{{hours_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PUT opening-hours/{id}/",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/api/v1/opening-hours/{{hours_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"weekday\": 0,\n  \"opens_at\": \"08:00\",\n  \"closes_at\": \"20:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH opening-hours/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/opening-hours/{{hours_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"weekday\": 0,\n  \"opens_at\": \"08:00\",\n  \"closes_at\": \"20:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE opening-hours/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/opening-hours/{{hours_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET blocked-periods/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/blocked-periods/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST blocked-periods/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/blocked-periods/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"start_time\": \"{{day}}T15:00:00+05:00\",\n  \"end_time\": \"{{day}}T16:00:00+05:00\",\n  \"reason\": \"Staff meeting\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET blocked-periods/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/blocked-periods/{{block_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PUT blocked-periods/{id}/",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/api/v1/blocked-periods/{{block_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"start_time\": \"{{day}}T15:00:00+05:00\",\n  \"end_time\": \"{{day}}T16:00:00+05:00\",\n  \"reason\": \"Staff meeting\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH blocked-periods/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/blocked-periods/{{block_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"start_time\": \"{{day}}T15:00:00+05:00\",\n  \"end_time\": \"{{day}}T16:00:00+05:00\",\n  \"reason\": \"Staff meeting\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE blocked-periods/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/blocked-periods/{{block_id}}/",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "GET bookings/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/bookings/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST bookings/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/bookings/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"space\": {{space_id}},\n  \"start_time\": \"{{day}}T11:00:00+05:00\",\n  \"end_time\": \"{{day}}T12:00:00+05:00\",\n  \"purpose\": \"Group study\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET bookings/availability/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/bookings/availability/?space={{space_id}}&start={{day}}T11:00:00%2B05:00&end={{day}}T12:00:00%2B05:00",
+            "header": []
+          }
+        },
+        {
+          "name": "GET bookings/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH bookings/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"Study together\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE bookings/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST bookings/{id}/approve/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/approve/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST bookings/{id}/cancel/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/cancel/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST bookings/{id}/complete/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/complete/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST bookings/{id}/reject/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/bookings/{{booking_id}}/reject/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rejection_reason\": \"The room is not available.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "GET notifications/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/notifications/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST notifications/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/notifications/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"booking\": {{booking_id}},\n  \"message\": \"Please check your booking.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST notifications/digest/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/notifications/digest/",
+            "header": []
+          }
+        },
+        {
+          "name": "POST notifications/mark-all-read/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/notifications/mark-all-read/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET notifications/unread-count/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/notifications/unread-count/",
+            "header": []
+          }
+        },
+        {
+          "name": "GET notifications/{id}/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/notifications/{{notification_id}}/",
+            "header": []
+          }
+        },
+        {
+          "name": "PATCH notifications/{id}/",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/v1/notifications/{{notification_id}}/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_read\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE notifications/{id}/",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/notifications/{{notification_id}}/",
+            "header": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Examples",
+      "item": [
+        {
+          "name": "GET example/",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/example/?page_size=5",
+            "header": []
+          }
+        },
+        {
+          "name": "POST example/validate/",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/example/validate/",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"number\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
