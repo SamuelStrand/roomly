@@ -68,9 +68,7 @@ def _create_notice(booking_id: int, event_key: str, snapshot: dict) -> None:
                 "purpose": snapshot["purpose"][language],
                 "reason": snapshot["rejection_reason"][language],
             }
-    record_notification(
-        Notification(booking=booking, event_key=event_key, **messages)
-    )
+    record_notification(Notification(booking=booking, event_key=event_key, **messages))
 
 
 @shared_task(**RETRY)

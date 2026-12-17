@@ -1422,7 +1422,7 @@ class SeedShowcaseTests(APITestCase):
         self.assertEqual(self.run_seed(), counts)
 
         today = timezone.localdate()
-        block = BlockedPeriod.objects.get(reason="Maintenance")
+        block = BlockedPeriod.objects.get(reason="Maintenance (demo)")
         pending = Booking.objects.get(purpose="Group study (demo)")
         completed = Booking.objects.get(purpose="Seminar (demo)")
         self.assertGreater(timezone.localtime(block.start_time).date(), today)

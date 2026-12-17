@@ -13,7 +13,6 @@ REASON = {"en": "Busy", "ru": "Занято", "kk": "Бос емес"}
 
 
 class ActionFixture(BookingApiFixture):
-
     def act(
         self,
         booking: Booking,
@@ -31,7 +30,6 @@ class ActionFixture(BookingApiFixture):
 
 
 class BookingActionTest(ActionFixture, APITestCase):
-
     def test_approve_and_reject_stamp_reviewer(self) -> None:
         approved, rejected = self.stored(hour=10), self.stored(hour=12)
 
@@ -86,9 +84,7 @@ class BookingActionTest(ActionFixture, APITestCase):
                 with self.subTest(name=name, user=user.email):
                     response = self.act(booking, name, user=user)
                     self.assertEqual(response.status_code, status)
-        self.assertEqual(
-            self.act(booking, "cancel", user=self.other).status_code, 404
-        )
+        self.assertEqual(self.act(booking, "cancel", user=self.other).status_code, 404)
         self.assertEqual(self.snapshot(booking), before)
 
     def test_repeat_and_invalid_transitions(self) -> None:
@@ -146,7 +142,6 @@ class BookingActionTest(ActionFixture, APITestCase):
 
 
 class BookingAvailabilityTest(ActionFixture, APITestCase):
-
     def query(self, **params: object) -> object:
         data = {
             "space": self.room.pk,
@@ -180,9 +175,7 @@ class BookingAvailabilityTest(ActionFixture, APITestCase):
             start=self.at(21).isoformat(), end=self.at(22).isoformat()
         )
 
-        self.assertEqual(
-            response.json()["reasons"], ["closed_hours", "inactive_space"]
-        )
+        self.assertEqual(response.json()["reasons"], ["closed_hours", "inactive_space"])
 
     def test_availability_bad_input(self) -> None:
         cases = (
@@ -200,7 +193,6 @@ class BookingAvailabilityTest(ActionFixture, APITestCase):
 
 
 class BookingQuotaTest(ActionFixture, APITestCase):
-
     def test_create_quota(self) -> None:
         first = self.client.post(LIST_URL, self.payload(), format="json")
         for _ in range(9):

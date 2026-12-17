@@ -16,10 +16,10 @@ python manage.py seed_showcase
 python manage.py runserver
 ```
 
-The seed command creates the KBTU building, three rooms, weekly hours, and two
-accounts. It prints randomly generated passwords for new accounts. Existing
-accounts and room details are kept on subsequent runs. If you need a fresh
-password for an existing showcase account, use Django's `changepassword`.
+Use the [Room 461 demo](../README.md#local-demo) and the date printed by
+the command. It prints passwords for new accounts only. Later runs keep
+passwords and reset the two demo accounts to their usual permissions.
+Use Django's `changepassword` if you need a new password.
 
 Open another terminal and start the frontend:
 

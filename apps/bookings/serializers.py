@@ -87,7 +87,11 @@ class RejectSerializer(Serializer):
             )
         elif translations is None:
             raise ValidationError(
-                {"rejection_reason": _("A rejection reason is required to reject a booking.")},
+                {
+                    "rejection_reason": _(
+                        "A rejection reason is required to reject a booking."
+                    )
+                },
                 code="required",
             )
         return attrs

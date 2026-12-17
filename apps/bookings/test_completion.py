@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from unittest.mock import patch
 
 from django.conf import settings
@@ -13,7 +14,6 @@ Status = Booking.Status
 
 
 class CompleteEndedBookingsTest(BookingApiFixture, TestCase):
-
     def run_task(self, **kwargs: int) -> dict[str, int]:
         """Run with the clock at 15:00 of the test day."""
         with patch("django.utils.timezone.now", return_value=self.at(15)):
@@ -91,16 +91,16 @@ class CompleteEndedBookingsTest(BookingApiFixture, TestCase):
             with self.subTest(change=change.__name__):
                 booking = self.stored(10, Status.APPROVED)
 
-                def locked(instance: Booking) -> None:
-                    change(instance)
+                def locked(
+                    instance: Booking, update: Callable[[Booking], None] = change
+                ) -> None:
+                    update(instance)
                     lock_for_write(instance)
 
                 with patch("apps.bookings.tasks.lock_for_write", locked):
                     counts = self.run_task()
 
-                self.assertEqual(
-                    counts, {"selected": 1, "updated": 0, "skipped": 1}
-                )
+                self.assertEqual(counts, {"selected": 1, "updated": 0, "skipped": 1})
                 self.assertEqual(self.statuses(booking), [expected])
                 booking.delete()  # archive it, so the next case selects one row
 
